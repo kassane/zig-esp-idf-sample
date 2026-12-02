@@ -24,6 +24,12 @@ var bounds: [3]u8 = undefined;
 var small: u2 = undefined;
 
 export fn app_main() callconv(.c) void {
+    main() catch |err| {
+        idf.esp_panic.printErrorAbort(err);
+    };
+}
+
+fn main() !void {
     reboot_counter +%= 1;
 
     log.info("Panic / Checked Illegal behaviour example, reboot_counter = {}", .{reboot_counter});
@@ -41,6 +47,9 @@ export fn app_main() callconv(.c) void {
         5 => reboot_counter /= (reboot_counter - 5), // Division By Zero
         6 => @as(*u32, @ptrFromInt(reboot_counter)).* = 5, // Incorrect Pointer Alignment
         // ... many more possibilities - see zig documentation.
+        // In `debug` mode, these errors will also have an `error return trace`
+        7 => try throwError(reboot_counter), // Bubble-up error to `printErrorAbort`
+        8 => throwError(reboot_counter) catch unreachable, // Attempt to unwrap error
         else => reboot_counter = 0,
     }
 
@@ -58,3 +67,31 @@ pub const std_options: std.Options = .{
     },
     .logFn = idf.log.espLogFn,
 };
+
+const ExampleError = error{
+    Even,
+    Odd,
+};
+
+// `throwError` and `throwOddError` demonstrate error return traces
+// These error traces should point to every line of code that `return`s
+// the error, including `try` statements.
+
+fn throwError(i: u32) ExampleError!void {
+    try throwErrorNested(@intCast(i % 2));
+}
+
+fn throwErrorNested(mod2: u1) ExampleError!void {
+    return switch (mod2) {
+        0 => ExampleError.Even,
+        1 => throwOddError() catch |err| {
+            log.info("Catch-and-release error: {t}", .{err});
+            return err;
+        },
+    };
+}
+
+fn throwOddError() ExampleError!void {
+    const err = ExampleError.Odd;
+    return err;
+}

@@ -89,6 +89,8 @@ menu "Example Configuration"
             bool "Matter Light"
         config ZIG_EXAMPLE_PANIC_CHECK
             bool "Panic & Checked Illegal Behaviour"
+        config ZIG_EXAMPLE_ERROR_RETURN_TRACES
+            bool "Error return traces"
     endchoice
 
 endmenu

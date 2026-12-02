@@ -199,6 +199,7 @@ zig-esp-idf-sample/
 │       ├── dsp-math.zig          # DSP/FFT operations
 │       └── matter-light.zig      # Matter On/Off Light
 │       └── panic-check.zig       # Checked illegal behaviour
+│       └── error-return-traces.zig   # Error handling
 │
 ├── imports/              # Zig API wrappers and bindings
 │   ├── idf.zig           # Main ESP-IDF facade module
@@ -240,7 +241,7 @@ zig-esp-idf-sample/
 │   ├── twai.zig          # TWAI/CAN bus driver
 │   ├── pm.zig            # Power management locks
 │   ├── pthread.zig       # POSIX threads (FreeRTOS-backed)
-│   └── panic.zig         # Zig panic handler
+│   └── panic.zig         # Zig panic handler, error return traces.
 │
 ├── include/              # C headers for binding generation
 │   ├── stubs.h                 # Core ESP-IDF headers (input to zig translate-c)
