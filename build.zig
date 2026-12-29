@@ -116,8 +116,8 @@ pub fn idf_wrapped_modules(b: *std.Build) *std.Build.Module {
     const imports_dir = b.pathJoin(&.{ src_path, "imports" });
 
     // Build a name → *Module map so deps can be looked up by name.
-    var map = std.StringHashMap(*std.Build.Module).init(b.allocator);
-    defer map.deinit();
+    var map = std.StringHashMap(*std.Build.Module).initEnsureCapacity(b.allocator, module_specs.len) catch @panic("OOM");
+    defer map.deinit(b.allocator);
 
     inline for (module_specs) |spec| {
         // Collect this module's imports from the already-resolved map.
@@ -134,7 +134,7 @@ pub fn idf_wrapped_modules(b: *std.Build) *std.Build.Module {
             .root_source_file = b.path(b.pathJoin(&.{ imports_dir, spec.file })),
             .imports = imports.items,
         });
-        map.put(spec.name, mod) catch @panic("OOM");
+        map.put(b.allocator, spec.name, mod) catch @panic("OOM");
     }
 
     // Build the esp_idf umbrella module's import list.

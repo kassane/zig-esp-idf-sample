@@ -9,7 +9,7 @@ pub const uart_source_clk = extern union {
     lp_source_clk: lp_source_clk_type,
 };
 
-pub const uart_config_flags = packed struct(u32) {
+pub const uart_config_flags = bitpack struct(u32) {
     allow_pd: u1 = 0,
     backup_before_sleep: u1 = 0,
     _padding: u30 = 0,

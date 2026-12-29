@@ -27,7 +27,7 @@ const builtin = @import("builtin");
 //   21-30    (reserved)
 //   31       invalid
 // ---------------------------------------------------------------------------
-pub const Caps = packed struct(u32) {
+pub const Caps = bitpack struct(u32) {
     exec: bool = false, // bit  0  — requires CONFIG_HEAP_HAS_EXEC_HEAP
     @"32bit": bool = false, // bit  1
     @"8bit": bool = false, // bit  2
