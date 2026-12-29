@@ -276,11 +276,14 @@ pub fn main(init: std.process.Init) !void {
     }
 }
 
-/// Appends a dedicated `.shstrtab` section with ASCII whitespace replaced by `_`
-/// whenever any ELF section name contains whitespace, so GNU ld linker maps remain
-/// parseable by `esp-idf-size` without mutating `.strtab` symbols (LLVM merges
-/// `.strtab` and `.shstrtab` in relocatable objects, including RISC-V `.L0 ` labels).
-fn sanitizeElfShstrtab(gpa: std.mem.Allocator, bytes: []const u8) !?[]u8 {
+/// Sanitizes ASCII whitespace to `_` in ELF section names so GNU ld linker maps
+/// remain parseable by `esp-idf-size`:
+/// - When `.shstrtab` is dedicated (not referenced by any section's `sh_link`,
+///   as on RISC-V), mutates `.shstrtab` in place so no unreferenced `SHT_STRTAB`
+///   orphan section is left behind under `-Wl,--orphan-handling=error`.
+/// - When `.shstrtab` is shared with `.symtab` (LLVM's merged `.strtab` on Xtensa),
+///   appends a dedicated sanitized `.shstrtab` so `.strtab` symbols stay untouched.
+fn sanitizeElfShstrtab(gpa: std.mem.Allocator, bytes: []u8) !?[]u8 {
     if (bytes.len < 0x34) return error.InvalidElf;
     if (!std.mem.eql(u8, bytes[0..4], "\x7fELF")) return error.InvalidElf;
     const elf_class = bytes[4];
@@ -360,6 +363,33 @@ fn sanitizeElfShstrtab(gpa: std.mem.Allocator, bytes: []const u8) !?[]u8 {
         if (has_whitespace) break;
     }
     if (!has_whitespace) return null;
+
+    var shstr_is_shared = false;
+    for (1..shnum) |i| {
+        const hdr_off = e_shoff + i * e_shentsize;
+        const sh_link: usize = switch (elf_class) {
+            1 => std.mem.readInt(u32, bytes[hdr_off + 0x18 ..][0..4], .little),
+            2 => std.mem.readInt(u32, bytes[hdr_off + 0x28 ..][0..4], .little),
+            else => unreachable,
+        };
+        if (sh_link == shstrndx) {
+            shstr_is_shared = true;
+            break;
+        }
+    }
+
+    if (!shstr_is_shared) {
+        const shstr_mut = bytes[shstr_off .. shstr_off + shstr_size];
+        for (0..shnum) |i| {
+            const hdr_off = e_shoff + i * e_shentsize;
+            const name_off: usize = std.mem.readInt(u32, bytes[hdr_off..][0..4], .little);
+            const nul_pos = std.mem.indexOfScalarPos(u8, shstr_mut, name_off, 0) orelse unreachable;
+            for (shstr_mut[name_off..nul_pos]) |*c| {
+                if (std.ascii.isWhitespace(c.*)) c.* = '_';
+            }
+        }
+        return null;
+    }
 
     const shstrtab_label = ".shstrtab\x00";
     const new_shstr_len = try std.math.add(usize, shstr_size, shstrtab_label.len);
@@ -469,28 +499,37 @@ test "sanitizeElfShstrtab isolates sanitized .shstrtab from shared .strtab" {
     std.mem.writeInt(u32, buf[sh1 + 0x10 ..][0..4], str_off, .little);
     std.mem.writeInt(u32, buf[sh1 + 0x14 ..][0..4], merged_strtab.len, .little);
 
-    // Section 2 (.text.debug.FullPanic...)
+    // Section 2 (.symtab linking to section 1 via sh_link = 1)
     const sh2 = e_shoff + 2 * shentsize;
-    std.mem.writeInt(u32, buf[sh2 + 0x00 ..][0..4], sec_name_off, .little);
-    std.mem.writeInt(u32, buf[sh2 + 0x04 ..][0..4], 1, .little);
+    std.mem.writeInt(u32, buf[sh2 + 0x00 ..][0..4], 1, .little);
+    std.mem.writeInt(u32, buf[sh2 + 0x04 ..][0..4], 2, .little); // SHT_SYMTAB
+    std.mem.writeInt(u32, buf[sh2 + 0x18 ..][0..4], 1, .little); // sh_link = 1
 
-    const total_len = e_shoff + @as(u32, shnum) * shentsize;
-    const out = (try sanitizeElfShstrtab(std.testing.allocator, buf[0..total_len])).?;
+    // Section 3 (.text.debug.FullPanic...)
+    const sh3_in = e_shoff + 3 * shentsize;
+    std.mem.writeInt(u32, buf[sh3_in + 0x00 ..][0..4], sec_name_off, .little);
+    std.mem.writeInt(u32, buf[sh3_in + 0x04 ..][0..4], 1, .little);
+
+    const shnum_shared: u16 = 4;
+    std.mem.writeInt(u16, buf[0x30..0x32], shnum_shared, .little);
+
+    const total_len = e_shoff + @as(u32, shnum_shared) * shentsize;
+    var out = (try sanitizeElfShstrtab(std.testing.allocator, buf[0..total_len])).?;
     defer std.testing.allocator.free(out);
 
     // Original section 1 (.strtab) must remain 100% untouched (preserving `.L0 ` and symbol suffixes).
     try std.testing.expectEqualStrings(merged_strtab, out[str_off .. str_off + merged_strtab.len]);
 
-    // New e_shstrndx (section 3) must expose sanitized section names.
+    // New e_shstrndx (section 4) must expose sanitized section names.
     const new_shoff = std.mem.readInt(u32, out[0x20..0x24], .little);
     const new_shnum = std.mem.readInt(u16, out[0x30..0x32], .little);
     const new_shstrndx = std.mem.readInt(u16, out[0x32..0x34], .little);
-    try std.testing.expectEqual(@as(u16, 4), new_shnum);
-    try std.testing.expectEqual(@as(u16, 3), new_shstrndx);
+    try std.testing.expectEqual(@as(u16, 5), new_shnum);
+    try std.testing.expectEqual(@as(u16, 4), new_shstrndx);
 
-    const sh3 = new_shoff + @as(u32, new_shstrndx) * shentsize;
-    const new_shstr_off = std.mem.readInt(u32, out[sh3 + 0x10 ..][0..4], .little);
-    const new_shstr_size = std.mem.readInt(u32, out[sh3 + 0x14 ..][0..4], .little);
+    const sh4 = new_shoff + @as(u32, new_shstrndx) * shentsize;
+    const new_shstr_off = std.mem.readInt(u32, out[sh4 + 0x10 ..][0..4], .little);
+    const new_shstr_size = std.mem.readInt(u32, out[sh4 + 0x14 ..][0..4], .little);
     const new_shstr = out[new_shstr_off .. new_shstr_off + new_shstr_size];
     const nul = std.mem.indexOfScalarPos(u8, new_shstr, sec_name_off, 0).?;
     try std.testing.expectEqualStrings(
@@ -500,4 +539,60 @@ test "sanitizeElfShstrtab isolates sanitized .shstrtab from shared .strtab" {
 
     // Running again on an already-sanitized object must be a no-op (returns null).
     try std.testing.expectEqual(@as(?[]u8, null), try sanitizeElfShstrtab(std.testing.allocator, out));
+}
+
+test "sanitizeElfShstrtab mutates dedicated .shstrtab in place without orphan section" {
+    const shstrtab_in = "\x00.shstrtab\x00.strtab\x00.text.debug.FullPanic((function 'panicFn')).integerOverflow\x00";
+    const strtab_in = "\x00.L0 \x00debug.FullPanic((function 'panicFn')).integerOverflow\x00";
+
+    const shstr_off: u32 = 0x34;
+    const str_off: u32 = shstr_off + shstrtab_in.len;
+    const e_shoff: u32 = std.mem.alignForward(u32, str_off + strtab_in.len, 4);
+    const shentsize: u16 = 0x28;
+    const shnum: u16 = 4;
+
+    var buf: [512]u8 = @splat(0);
+    @memcpy(buf[0..4], "\x7fELF");
+    buf[4] = 1; // ELFCLASS32
+    buf[5] = 1; // ELFDATA2LSB
+    std.mem.writeInt(u32, buf[0x20..0x24], e_shoff, .little);
+    std.mem.writeInt(u16, buf[0x2e..0x30], shentsize, .little);
+    std.mem.writeInt(u16, buf[0x30..0x32], shnum, .little);
+    std.mem.writeInt(u16, buf[0x32..0x34], 1, .little); // dedicated .shstrtab is section 1
+
+    @memcpy(buf[shstr_off .. shstr_off + shstrtab_in.len], shstrtab_in);
+    @memcpy(buf[str_off .. str_off + strtab_in.len], strtab_in);
+
+    // Section 1 (.shstrtab)
+    const sh1 = e_shoff + 1 * shentsize;
+    std.mem.writeInt(u32, buf[sh1 + 0x00 ..][0..4], 1, .little);
+    std.mem.writeInt(u32, buf[sh1 + 0x04 ..][0..4], 3, .little);
+    std.mem.writeInt(u32, buf[sh1 + 0x10 ..][0..4], shstr_off, .little);
+    std.mem.writeInt(u32, buf[sh1 + 0x14 ..][0..4], shstrtab_in.len, .little);
+
+    // Section 2 (.strtab)
+    const sh2 = e_shoff + 2 * shentsize;
+    std.mem.writeInt(u32, buf[sh2 + 0x00 ..][0..4], 11, .little);
+    std.mem.writeInt(u32, buf[sh2 + 0x04 ..][0..4], 3, .little);
+    std.mem.writeInt(u32, buf[sh2 + 0x10 ..][0..4], str_off, .little);
+    std.mem.writeInt(u32, buf[sh2 + 0x14 ..][0..4], strtab_in.len, .little);
+
+    // Section 3 (.symtab linking to section 2, NOT section 1)
+    const sh3 = e_shoff + 3 * shentsize;
+    std.mem.writeInt(u32, buf[sh3 + 0x00 ..][0..4], 19, .little);
+    std.mem.writeInt(u32, buf[sh3 + 0x04 ..][0..4], 2, .little);
+    std.mem.writeInt(u32, buf[sh3 + 0x18 ..][0..4], 2, .little); // sh_link = 2
+
+    const total_len = e_shoff + @as(u32, shnum) * shentsize;
+    try std.testing.expectEqual(@as(?[]u8, null), try sanitizeElfShstrtab(std.testing.allocator, buf[0..total_len]));
+
+    // Section count & e_shstrndx unchanged (no orphan .shstrtab added).
+    try std.testing.expectEqual(shnum, std.mem.readInt(u16, buf[0x30..0x32], .little));
+    try std.testing.expectEqual(@as(u16, 1), std.mem.readInt(u16, buf[0x32..0x34], .little));
+    try std.testing.expectEqualStrings(
+        "\x00.shstrtab\x00.strtab\x00.text.debug.FullPanic((function_'panicFn')).integerOverflow\x00",
+        buf[shstr_off .. shstr_off + shstrtab_in.len],
+    );
+    // Separate .strtab (including `.L0 `) remains untouched.
+    try std.testing.expectEqualStrings(strtab_in, buf[str_off .. str_off + strtab_in.len]);
 }
