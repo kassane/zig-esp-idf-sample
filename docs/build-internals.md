@@ -146,7 +146,7 @@ The build system intelligently selects the appropriate Zig toolchain:
 
 **RISC-V targets (all variants including H4/P4):**
 - Works with both **upstream Zig** and **Espressif's Zig fork**
-- Upstream Zig: uses generic `riscv32-freestanding-none` with feature flags (e.g. `+m+a+c+zicsr+zifencei`)
+- Upstream Zig: uses `riscv32-freestanding-sf` / `riscv32-freestanding-f32` with ISA profiles (`rv32imc`, `rv32imac`, `rv32imafc`) plus `zicsr,zifencei`
 - Espressif fork: uses named CPU models (e.g. `esp32c6`, `esp32p4`) with exact feature sets
 - Build system auto-detects which toolchain is in use and selects the right CPU model
 

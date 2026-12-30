@@ -52,7 +52,7 @@ More information about building and using Zig with ESP-IDF can be found in the [
     <td><strong>ESP32-C2</strong></td>
     <td>RISC-V</td>
     <td>Single-core, WiFi, BLE 5.0, Low-cost</td>
-    <td rowspan="2"><code>-Dtarget=riscv32-&lt;chip&gt;-none -Dcpu=&lt;chip&gt;</code> (Espressif fork) / <code>-Dtarget=riscv32-freestanding-none -Dcpu=rv32imc+zicsr+zifencei</code> (upstream)</td>
+    <td rowspan="2"><code>-Dtarget=riscv32-&lt;chip&gt;-sf -Dcpu=&lt;chip&gt;</code> (Espressif fork) / <code>-Dtarget=riscv32-freestanding-sf -Dcpu=rv32imc+zicsr+zifencei</code> (upstream)</td>
   </tr>
   <tr>
     <td><strong>ESP32-C3</strong></td>
@@ -63,7 +63,7 @@ More information about building and using Zig with ESP-IDF can be found in the [
     <td><strong>ESP32-C5</strong></td>
     <td>RISC-V</td>
     <td>Single-core, WiFi 6, BLE 5.0</td>
-    <td rowspan="5"><code>-Dtarget=riscv32-&lt;chip&gt;-none -Dcpu=&lt;chip&gt;</code> (Espressif fork) / <code>-Dtarget=riscv32-freestanding-none -Dcpu=rv32imac+zicsr+zifencei</code> (upstream)</td>
+    <td rowspan="5"><code>-Dtarget=riscv32-&lt;chip&gt;-sf -Dcpu=&lt;chip&gt;</code> (Espressif fork) / <code>-Dtarget=riscv32-freestanding-sf -Dcpu=rv32imac+zicsr+zifencei</code> (upstream)</td>
   </tr>
   <tr>
     <td><strong>ESP32-C6</strong></td>
@@ -89,13 +89,13 @@ More information about building and using Zig with ESP-IDF can be found in the [
     <td><strong>ESP32-H4</strong></td>
     <td>RISC-V</td>
     <td>BLE 5.2, Zigbee, Thread, FPU, No WiFi</td>
-    <td><code>-Dtarget=riscv32-esp32h4-none -Dcpu=esp32h4</code> (Espressif fork) / <code>-Dtarget=riscv32-freestanding-eabihf -Dcpu=rv32imafc+zicsr+zifencei</code> (upstream)</td>
+    <td><code>-Dtarget=riscv32-esp32h4-f32 -Dcpu=esp32h4</code> (Espressif fork) / <code>-Dtarget=riscv32-freestanding-f32 -Dcpu=rv32imafc+zicsr+zifencei</code> (upstream)</td>
   </tr>
   <tr>
     <td><strong>ESP32-P4</strong></td>
     <td>RISC-V</td>
     <td>Dual-core, AI, DSP, FPU, No WiFi/BT</td>
-    <td><code>-Dtarget=riscv32-esp32p4-none -Dcpu=esp32p4</code> (Espressif fork) / <code>-Dtarget=riscv32-freestanding-eabihf -Dcpu=rv32imafc+zicsr+zifencei</code> (upstream)</td>
+    <td><code>-Dtarget=riscv32-esp32p4-f32 -Dcpu=esp32p4</code> (Espressif fork) / <code>-Dtarget=riscv32-freestanding-f32 -Dcpu=rv32imafc+zicsr+zifencei</code> (upstream)</td>
   </tr>
 </tbody>
 </table>
