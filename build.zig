@@ -20,8 +20,8 @@ pub fn build(b: *std.Build) !void {
             .pic = false,
         }),
     });
-    obj.function_sections = true;
-    obj.data_sections = true;
+    // obj.function_sections = true;
+    // obj.data_sections = true;
     obj.root_module.addImport("esp_idf", idf_wrapped_modules(b));
 
     const sanitized_obj = sanitize_sections.addStep(b, obj);
