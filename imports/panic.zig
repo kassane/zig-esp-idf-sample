@@ -19,6 +19,7 @@ fn panicFn(msg: []const u8, first_trace_addr: ?usize) noreturn {
     const terminal: std.Io.Terminal = .{
         .writer = &writer,
         .mode = .escape_codes,
+        .style = .{},
     };
 
     message: {
@@ -55,6 +56,7 @@ pub fn printErrorAbort(err: anyerror) noreturn {
     const terminal: std.Io.Terminal = .{
         .writer = &writer,
         .mode = .escape_codes,
+        .style = .{},
     };
 
     message: {

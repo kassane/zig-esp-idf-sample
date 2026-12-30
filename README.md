@@ -105,7 +105,7 @@ More information about building and using Zig with ESP-IDF can be found in the [
 > 
 > The upstream [Zig compiler](https://ziglang.org/download) (LLVM backend) does not support Xtensa architecture. For ESP32, ESP32-S2, and ESP32-S3 targets, you must use the [Espressif Zig fork](https://github.com/kassane/zig-espressif-bootstrap/releases).
 > 
-> - **RISC-V targets (all variants):** Works with upstream Zig ✅ (uses generic_rv32 fallback); named CPU models available with Espressif fork
+> - **RISC-V targets (all variants):** Works with upstream Zig ✅ (uses the `rv32im*` fallback); named CPU models available with Espressif fork
 > - **Xtensa targets (ESP32/S2/S3):** Requires [zig-xtensa](https://github.com/kassane/zig-espressif-bootstrap/releases) (auto-downloaded)
 > 
 > The build system automatically downloads the correct toolchain for your target.

@@ -19,17 +19,17 @@
         platformSrc = if system == "x86_64-linux" then
           {
             url = "https://github.com/kassane/zig-espressif-bootstrap/releases/download/0.18.0-xtensa-dev/zig-relsafe-x86_64-linux-musl-baseline.tar.xz";
-            sha256 = "sha256-PLbzQYpl2j8iCRHF+q8IPL+f/waN9qeKB2mx9s1x59w==";
+            sha256 = "sha256-0ybmGItbj0DPEydX5ZUiUL++fOQ0Oje8nZuXtqD4zKY=";
           }
         else if system == "aarch64-linux" then
           {
             url = "https://github.com/kassane/zig-espressif-bootstrap/releases/download/0.18.0-xtensa-dev/zig-relsafe-aarch64-linux-musl-baseline.tar.xz";
-            sha256 = "sha256-BVVQs99TOkMpiP5JIAM0+kigUiZaRzS43K2zxD57uow==";
+            sha256 = "sha256-Q4PM9RfMfr1xCaYS7Q8GcnUqlzlm76fVW8YfNbwCAog=";
           }
         else if system == "aarch64-darwin" then
           {
             url = "https://github.com/kassane/zig-espressif-bootstrap/releases/download/0.18.0-xtensa-dev/zig-relsafe-aarch64-macos-baseline.tar.xz";
-            sha256 = "sha256-35VniAw1AdWt144JDZc5Ar+pup6171cW2FK2a/37C6A==";
+            sha256 = "sha256-WxshAZqQEH69KmLJ+tN52DFDNmuXThVULBuNR7J01gg=";
           }
         else
           throw "Unsupported platform: ${system}";
@@ -44,7 +44,7 @@
 
             (pkgs.stdenv.mkDerivation {
               pname = "zig-espressif-bootstrap";
-              version = "0.17.0-xtensa";
+              version = "0.18.0-xtensa-dev";
               src = pkgs.fetchurl platformSrc;
               dontConfigure = true;
               dontBuild = true;

@@ -2,7 +2,7 @@
 # Zig configuration for ESP-IDF (esp32 xtensa/riscv targets)
 # ──────────────────────────────────────────────────────────────────────────────
 
-set(ZIG_MIN_VERSION "0.17.0")
+set(ZIG_MIN_VERSION "0.18.0")
 
 # ─── Host platform & architecture detection ──────────────────────────────────
 cmake_host_system_information(RESULT HOST_OS QUERY OS_NAME)
@@ -166,6 +166,14 @@ message(STATUS "ESP-IDF Target: ${TARGET_IDF_MODEL}")
 message(STATUS "Architecture: ${TARGET_IDF_ARCH}")
 message(STATUS "Zig Target: ${ZIG_TARGET}")
 message(STATUS "CPU Model: ${TARGET_CPU_MODEL}")
+
+# translate-c upstream parser only knows freestanding form.
+# CPU models are arch-valid either way, and declarations don't depend on the OS tag.
+if(TARGET_IDF_ARCH STREQUAL "riscv")
+    set(BINDGEN_TARGET "riscv32-freestanding-${_rv_abi}")
+else()
+    set(BINDGEN_TARGET "xtensa-freestanding-none")
+endif()
 
 # Check Toolchain version
 get_filename_component(TOOLCHAIN_BIN_DIR "${CMAKE_C_COMPILER}" DIRECTORY)
@@ -448,7 +456,7 @@ endif()
 include(${CMAKE_SOURCE_DIR}/cmake/bindgen.cmake)
 bindgen_run(
     COMMAND
-    --target=${ZIG_TARGET} -mcpu=${TARGET_CPU_MODEL}
+    --target=${BINDGEN_TARGET} -mcpu=${TARGET_CPU_MODEL}
     --zig-lib=${TRANSLATE_C_DIR}/lib
     --
     ${IDF_SYS_C}

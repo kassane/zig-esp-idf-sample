@@ -23,7 +23,7 @@ ENV QEMU_URL=https://github.com/espressif/qemu/releases/download/esp-develop-9.2
 
 # Zig v0.18.0 - xtensa
 ENV ZIG_REL=zig-relsafe-x86_64-linux-musl-baseline
-ENV ZIG_SHA256=3cb6f3418a65da3f220911c5faaf083cbf9fff068df6a78a0769b1f6cd71e7dc
+ENV ZIG_SHA256=d326e6188b5b8f40cf132757e5952250bfbe7ce4343a37bc9d9b97b6a0f8cca6
 ENV ZIG_DIST=${ZIG_REL}.tar.xz
 ENV ZIG_URL=https://github.com/kassane/zig-espressif-bootstrap/releases/download/0.18.0-xtensa-dev/${ZIG_DIST}
 

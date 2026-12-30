@@ -4,8 +4,8 @@ Like [esp-rs](https://github.com/espressif/rust-esp32-example/blob/main/docs/rus
 
 **Current version:**
 
-- **Zig**: v0.17.0 ([bootstrap fork](https://github.com/kassane/zig-espressif-bootstrap))
-- **LLVM**: v22.1.4 ([espressif-fork](https://github.com/espressif/llvm-project))
+- **Zig**: v0.18.0-xtensa-dev ([bootstrap fork](https://github.com/kassane/zig-espressif-bootstrap))
+- **LLVM**: 23.1.2 ([espressif-fork](https://github.com/espressif/llvm-project))
 
 
 ### Commands
@@ -30,12 +30,10 @@ Like [esp-rs](https://github.com/espressif/rust-esp32-example/blob/main/docs/rus
 $> zig build-lib --show-builtin -target xtensa-freestanding-none -mcpu=(empty or any text)
 
 info: available CPUs for architecture 'xtensa':
- cnl
  esp32
  esp32s2
  esp32s3
  esp8266
- generic
 
 error: unknown CPU: ''
 ```
@@ -66,12 +64,11 @@ info: available CPU features for architecture 'xtensa':
  div32: Enable Xtensa Div32 option
  esp32s2ops: Support Xtensa esp32-s2 ISA extension
  esp32s3ops: Support Xtensa esp32-s3 ISA extension
+ esp_lowering: Enable ESP32-S3 Q register vector lowering
  exception: Enable Xtensa Exception option
  expstate: Enable Xtensa EXPSTATE option
  extendedl32r: Enable Xtensa Extended L32R option
- forced_atomics: Assume that lock-free native-width atomics are available
  fp: Enable Xtensa Single FP instructions
- hifi3: Enable Xtensa HIFI3 instructions
  highpriinterrupts: Enable Xtensa HighPriInterrupts option
  highpriinterrupts_level3: Enable Xtensa HighPriInterrupts Level3
  highpriinterrupts_level4: Enable Xtensa HighPriInterrupts Level4
