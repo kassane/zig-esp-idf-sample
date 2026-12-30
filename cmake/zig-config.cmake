@@ -73,27 +73,33 @@ if("${ZIG_VERSION}" VERSION_LESS "${ZIG_MIN_VERSION}")
 endif()
 message(STATUS "Zig version: ${ZIG_VERSION}")
 
-# Detect whether this Zig build is the Espressif fork (has named ESP32 RISC-V CPU models).
-# Upstream Zig only ships generic RISC-V models; the fork adds esp32c3, esp32c6, etc.
+# Detect the Espressif Zig fork in one probe: a target that needs both a named
+# ESP CPU model and an Espressif OS tag (`riscv32-esp32c3-none`).  Upstream Zig
+# rejects it.  std's page-size table keys on the ESP OS tags, so upstream must
+# stay freestanding while the fork uses them.  build.zig's `esp_os_tag` mirrors
+# this probe.
 zig_run(
-    COMMAND build-obj --show-builtin -target riscv32-freestanding -mcpu=esp32c3
-    RESULT_VARIABLE _zig_esp_riscv_probe
-    OUTPUT_VARIABLE _zig_esp_riscv_probe_out
-    ERROR_VARIABLE _zig_esp_riscv_probe_err
+    COMMAND build-obj --show-builtin -target riscv32-esp32c3-none -mcpu=esp32c3
+    RESULT_VARIABLE _zig_esp_probe
+    OUTPUT_VARIABLE _zig_esp_probe_out
+    ERROR_VARIABLE _zig_esp_probe_err
     ALLOW_FAIL
 )
-if(_zig_esp_riscv_probe EQUAL 0)
-    set(ZIG_HAS_ESP_RISCV_MODELS ON)
-    message(STATUS "Zig RISC-V: Espressif fork detected — using named ESP CPU models")
+if(_zig_esp_probe EQUAL 0)
+    set(ZIG_IS_ESP_FORK ON)
+    message(STATUS "Zig: Espressif fork detected — named ESP CPU models and *-esp32xx OS tags")
 else()
-    set(ZIG_HAS_ESP_RISCV_MODELS OFF)
-    message(STATUS "Zig RISC-V: upstream Zig detected — falling back to generic_rv32 models")
+    set(ZIG_IS_ESP_FORK OFF)
+    message(STATUS "Zig: upstream build detected — generic ISA models, freestanding OS tag")
 endif()
 
 # ====================================================================================
 
 # Determine target model from CONFIG_IDF_TARGET
 string(TOLOWER "${CONFIG_IDF_TARGET}" TARGET_IDF_MODEL)
+
+# Eco variants (esp32c61eco0, esp32p4eco4) share the base chip's OS tag.
+string(REGEX REPLACE "eco.*$" "" ZIG_OS_MODEL "${TARGET_IDF_MODEL}")
 
 # Target architecture configuration lookup table
 set(RISCV_TARGETS
@@ -108,35 +114,48 @@ if(TARGET_IDF_MODEL IN_LIST RISCV_TARGETS)
     # MACF group (FPU): use eabihf ABI.  All others use none.
     set(_rv_macf_targets "esp32h4" "esp32s31" "esp32p4" "esp32p4eco4")
     if(TARGET_IDF_MODEL IN_LIST _rv_macf_targets)
-        set(ZIG_TARGET "riscv32-freestanding-eabihf")
+        set(_rv_abi "eabihf")
     else()
-        set(ZIG_TARGET "riscv32-freestanding-none")
+        set(_rv_abi "none")
     endif()
 
-    if(ZIG_HAS_ESP_RISCV_MODELS)
-        # Espressif Zig fork: use named CPU model (feature set is already encoded in model).
+    if(ZIG_IS_ESP_FORK)
+        set(_zig_os "${ZIG_OS_MODEL}")
+    else()
+        set(_zig_os "freestanding")
+    endif()
+    set(ZIG_TARGET "riscv32-${_zig_os}-${_rv_abi}")
+
+    if(ZIG_IS_ESP_FORK)
+        # Espressif Zig fork: named CPU model (feature set is already encoded in it).
         set(TARGET_CPU_MODEL "${TARGET_IDF_MODEL}")
     else()
-        # Upstream Zig: fall back to generic_rv32 with explicit feature sets.
+        # Zig >= 0.18 has no `generic_rv32`; use plain ISA profiles with explicit features.
         #   MC   (c2, c3):                   m+c+zicsr+zifencei         abi=none
         #   MAC  (c5, c6, c61, h2, h21):     m+a+c+zicsr+zifencei       abi=none
         #   MACF (h4, s31, p4, p4eco4):      m+a+c+f+zicsr+zifencei     abi=eabihf
         set(_rv_mc_targets "esp32c2" "esp32c3")
         set(_rv_mac_targets "esp32c5" "esp32c6" "esp32c61" "esp32c61eco0" "esp32h2" "esp32h21")
         if(TARGET_IDF_MODEL IN_LIST _rv_mc_targets)
-            set(TARGET_CPU_MODEL "generic_rv32+m+c+zicsr+zifencei")
+            set(TARGET_CPU_MODEL "rv32imc+zicsr+zifencei")
         elseif(TARGET_IDF_MODEL IN_LIST _rv_mac_targets)
-            set(TARGET_CPU_MODEL "generic_rv32+m+a+c+zicsr+zifencei")
+            set(TARGET_CPU_MODEL "rv32imac+zicsr+zifencei")
         elseif(TARGET_IDF_MODEL IN_LIST _rv_macf_targets)
-            set(TARGET_CPU_MODEL "generic_rv32+m+a+c+f+zicsr+zifencei")
+            set(TARGET_CPU_MODEL "rv32imafc+zicsr+zifencei")
         else()
-            set(TARGET_CPU_MODEL "generic_rv32+m+c+zicsr+zifencei")
+            set(TARGET_CPU_MODEL "rv32imc+zicsr+zifencei")
         endif()
     endif()
 
 elseif(TARGET_IDF_MODEL IN_LIST XTENSA_TARGETS)
     set(TARGET_IDF_ARCH "xtensa")
-    set(ZIG_TARGET "xtensa-freestanding-none")
+    if(ZIG_IS_ESP_FORK)
+        # Espressif Zig fork: Espressif OS tag (std's page-size table only covers
+        # the *-esp32xx tags, not freestanding).
+        set(ZIG_TARGET "xtensa-${ZIG_OS_MODEL}-none")
+    else()
+        set(ZIG_TARGET "xtensa-freestanding-none")
+    endif()
     set(TARGET_CPU_MODEL "${TARGET_IDF_MODEL}")
 
 else()
@@ -426,9 +445,13 @@ else()
 endif()
 
 # Run `translate-c` to generate `idf-sys.zig`
-zig_run(
-    COMMAND translate-c
-    ${IDF_SYS_C} -target ${ZIG_TARGET} -mcpu ${TARGET_CPU_MODEL}
+include(${CMAKE_SOURCE_DIR}/cmake/bindgen.cmake)
+bindgen_run(
+    COMMAND
+    --target=${ZIG_TARGET} -mcpu=${TARGET_CPU_MODEL}
+    --zig-lib=${TRANSLATE_C_DIR}/lib
+    --
+    ${IDF_SYS_C}
     ${DEFINE_FLAGS} ${EXTRA_DEFINE_FLAGS} ${INCLUDE_FLAGS}
     OUTPUT_FILE ${IDF_SYS_ZIG}
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/imports

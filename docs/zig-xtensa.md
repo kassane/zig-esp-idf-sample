@@ -112,10 +112,8 @@ $> zig build-lib --show-builtin -target xtensa-freestanding-none -mcpu=esp32s3
 ```
 ```zig
 const std = @import("std");
-/// Zig version. When writing code that supports multiple versions of Zig, prefer
-/// feature detection (i.e. with `@hasDecl` or `@hasField`) over version checks.
 pub const zig_version = std.SemanticVersion.parse(zig_version_string) catch unreachable;
-pub const zig_version_string = "0.17.0-xtensa";
+pub const zig_version_string = "0.18.0-xtensa-dev";
 pub const zig_backend = std.lang.CompilerBackend.stage2_llvm;
 
 pub const output_mode: std.lang.OutputMode = .Lib;
@@ -123,7 +121,9 @@ pub const link_mode: std.lang.LinkMode = .static;
 pub const unwind_tables: std.lang.UnwindTables = .async;
 pub const is_test = false;
 pub const single_threaded = false;
+/// Deprecated; to be removed in 0.18.0. Use `target.abi` instead.
 pub const abi: std.Target.Abi = .none;
+/// Deprecated; to be removed in 0.18.0. Use `target.cpu` instead.
 pub const cpu: std.Target.Cpu = .{
     .arch = .xtensa,
     .model = &std.Target.xtensa.cpu.esp32s3,
@@ -154,11 +154,13 @@ pub const cpu: std.Target.Cpu = .{
         .rvector,
         .s32c1i,
         .sext,
+        .text_section_literals,
         .threadptr,
         .timers3,
         .windowed,
     }),
 };
+/// Deprecated; to be removed in 0.18.0. Use `target.os` instead.
 pub const os: std.Target.Os = .{
     .tag = .freestanding,
     .version_range = .{ .none = {} },
@@ -170,7 +172,9 @@ pub const target: std.Target = .{
     .ofmt = object_format,
     .dynamic_linker = .none,
 };
+/// Deprecated; to be removed in 0.18.0. Use `target.ofmt` instead.
 pub const object_format: std.Target.ObjectFormat = .elf;
+/// Deprecated, to be removed after 0.18.0
 pub const mode = optimize;
 pub const optimize: std.lang.Optimize = .debug;
 pub const link_libc = false;
@@ -179,7 +183,7 @@ pub const have_error_return_tracing = true;
 pub const valgrind_support = false;
 pub const sanitize_thread = false;
 pub const fuzz = false;
-pub const position_independent_code = false;
+pub const position_independent_code = true;
 pub const position_independent_executable = false;
 pub const strip_debug_info = false;
 pub const code_model: std.lang.CodeModel = .default;

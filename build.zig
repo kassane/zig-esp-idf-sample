@@ -153,6 +153,19 @@ pub fn idf_wrapped_modules(b: *std.Build) *std.Build.Module {
     });
 }
 
+/// Espressif-specific OS tags exist only in the Espressif Zig fork, and std's
+/// page-size table keys on them, so `*-freestanding` fails to compile std's
+/// allocator. Fall back to freestanding on upstream Zig — this must stay in
+/// sync with what cmake/zig-config.cmake passes to `-Dtarget`.
+fn esp_os_tag(comptime name: []const u8) std.Target.Os.Tag {
+    // Eco variants (esp32c61eco0, esp32p4eco4) share their base chip's tag.
+    const base = if (std.mem.indexOf(u8, name, "eco")) |i| name[0..i] else name;
+    return if (std.meta.fieldIndex(std.Target.Os.Tag, base) != null)
+        @field(std.Target.Os.Tag, base)
+    else
+        .freestanding;
+}
+
 pub const espressif_targets: []const std.Target.Query = riscv_targets ++ xtensa_targets;
 
 const riscv_targets: []const std.Target.Query = blk: {
@@ -173,7 +186,7 @@ const riscv_targets: []const std.Target.Query = blk: {
             result = result ++ &[_]std.Target.Query{.{
                 .cpu_arch = .riscv32,
                 .cpu_model = .{ .explicit = &@field(std.Target.riscv.cpu, name) },
-                .os_tag = .freestanding,
+                .os_tag = esp_os_tag(name),
                 .abi = .none,
             }};
         }
@@ -189,7 +202,7 @@ const riscv_targets: []const std.Target.Query = blk: {
             result = result ++ &[_]std.Target.Query{.{
                 .cpu_arch = .riscv32,
                 .cpu_model = .{ .explicit = &@field(std.Target.riscv.cpu, name) },
-                .os_tag = .freestanding,
+                .os_tag = esp_os_tag(name),
                 .abi = .eabihf,
             }};
         }
@@ -201,26 +214,26 @@ const riscv_targets: []const std.Target.Query = blk: {
             // MC: c2, c3
             .{
                 .cpu_arch = .riscv32,
-                .cpu_model = .{ .explicit = &std.Target.riscv.cpu.generic_rv32 },
+                .cpu_model = .{ .explicit = &std.Target.riscv.cpu.rv32imc },
                 .os_tag = .freestanding,
                 .abi = .none,
-                .cpu_features_add = std.Target.riscv.featureSet(&.{ .m, .c, .zifencei, .zicsr }),
+                .cpu_features_add = std.Target.riscv.featureSet(&.{ .zifencei, .zicsr }),
             },
             // MAC: c5, c6, c61, h2, h21
             .{
                 .cpu_arch = .riscv32,
-                .cpu_model = .{ .explicit = &std.Target.riscv.cpu.generic_rv32 },
+                .cpu_model = .{ .explicit = &std.Target.riscv.cpu.rv32imac },
                 .os_tag = .freestanding,
                 .abi = .none,
-                .cpu_features_add = std.Target.riscv.featureSet(&.{ .m, .a, .c, .zifencei, .zicsr }),
+                .cpu_features_add = std.Target.riscv.featureSet(&.{ .zifencei, .zicsr }),
             },
             // MACF: h4, s31, p4, p4eco4
             .{
                 .cpu_arch = .riscv32,
-                .cpu_model = .{ .explicit = &std.Target.riscv.cpu.generic_rv32 },
+                .cpu_model = .{ .explicit = &std.Target.riscv.cpu.rv32imafc },
                 .os_tag = .freestanding,
                 .abi = .eabihf,
-                .cpu_features_add = std.Target.riscv.featureSet(&.{ .m, .a, .c, .f, .zifencei, .zicsr }),
+                .cpu_features_add = std.Target.riscv.featureSet(&.{ .zifencei, .zicsr }),
             },
         };
     }
@@ -235,7 +248,7 @@ const xtensa_targets: []const std.Target.Query = blk: {
             result = result ++ &[_]std.Target.Query{.{
                 .cpu_arch = .xtensa,
                 .cpu_model = .{ .explicit = &@field(std.Target.xtensa.cpu, name) },
-                .os_tag = .freestanding,
+                .os_tag = esp_os_tag(name),
                 .abi = .none,
             }};
         }
