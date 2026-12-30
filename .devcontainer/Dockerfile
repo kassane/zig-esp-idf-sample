@@ -21,17 +21,17 @@ ENV QEMU_SHA256=0eecb2a34a5586c0e59110f77b9343b7b336e82fdb0e1a30e1dc1bab8a547e35
 ENV QEMU_DIST=qemu-xtensa-softmmu-${QEMU_REL}-x86_64-linux-gnu.tar.xz
 ENV QEMU_URL=https://github.com/espressif/qemu/releases/download/esp-develop-9.2.2-20260417/${QEMU_DIST}
 
-# Zig v0.17.0 - xtensa
+# Zig v0.18.0 - xtensa
 ENV ZIG_REL=zig-relsafe-x86_64-linux-musl-baseline
 ENV ZIG_SHA256=3cb6f3418a65da3f220911c5faaf083cbf9fff068df6a78a0769b1f6cd71e7dc
 ENV ZIG_DIST=${ZIG_REL}.tar.xz
 ENV ZIG_URL=https://github.com/kassane/zig-espressif-bootstrap/releases/download/0.18.0-xtensa-dev/${ZIG_DIST}
 
-# ZLS v0.17.0
+# ZLS v0.18.0
 ENV ZLS_REL=zls-x86_64-linux-musl-baseline
-ENV ZLS_SHA256=5a824ee62a286b82745afa784faf1e66821612a43340dd4068c0008b7aba54da
+ENV ZLS_SHA256=142465b784fc37e8220c660c7d4bb917e49a3deba1840e53f7af5d1ac4a2392f
 ENV ZLS_DIST=${ZLS_REL}.tar.xz
-ENV ZLS_URL=https://github.com/kassane/zig-espressif-bootstrap/releases/download/0.17.0-xtensa-dev/${ZLS_DIST}
+ENV ZLS_URL=https://github.com/kassane/zig-espressif-bootstrap/releases/download/0.18.0-xtensa-dev/${ZLS_DIST}
 
 ENV LC_ALL=C.UTF-8
 ENV LANG=C.UTF-8
