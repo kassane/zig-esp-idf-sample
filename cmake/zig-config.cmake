@@ -111,12 +111,15 @@ set(XTENSA_TARGETS
 if(TARGET_IDF_MODEL IN_LIST RISCV_TARGETS)
     set(TARGET_IDF_ARCH "riscv")
 
-    # MACF group (FPU): use eabihf ABI.  All others use none.
+    # ESP-IDF compiles FPU chips with -mabi=ilp32f (single-float ABI) and the
+    # rest with the toolchain default soft lp32.  Zig must match: `.f32` emits
+    # ELF single-float flags, `.sf` soft-float flags; `.none` defaults to
+    # double-float and the linker rejects the mix.
     set(_rv_macf_targets "esp32h4" "esp32s31" "esp32p4" "esp32p4eco4")
     if(TARGET_IDF_MODEL IN_LIST _rv_macf_targets)
-        set(_rv_abi "eabihf")
+        set(_rv_abi "f32")
     else()
-        set(_rv_abi "none")
+        set(_rv_abi "sf")
     endif()
 
     if(ZIG_IS_ESP_FORK)

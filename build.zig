@@ -173,9 +173,9 @@ const riscv_targets: []const std.Target.Query = blk: {
     var result: []const std.Target.Query = &.{};
 
     // Named ESP32 RISC-V CPU models — available when built with the Espressif Zig fork.
-    //   MC   group (c2, c3):               m+c+zicsr+zifencei          abi=none
-    //   MAC  group (c5, c6, c61, h2, h21): m+a+c+zicsr+zifencei        abi=none
-    //   MACF group (h4, s31, p4, p4eco4):  m+a+c+f+zicsr+zifencei      abi=eabihf
+    //   MC   group (c2, c3):               m+c+zicsr+zifencei          abi=sf   (ELF 0x1)
+    //   MAC  group (c5, c6, c61, h2, h21): m+a+c+zicsr+zifencei        abi=sf   (ELF 0x1)
+    //   MACF group (h4, s31, p4, p4eco4):  m+a+c+f+zicsr+zifencei      abi=f32  (ELF 0x3)
     const plain_models = .{
         "esp32c2",  "esp32c3",
         "esp32c5",  "esp32c6",
@@ -188,12 +188,12 @@ const riscv_targets: []const std.Target.Query = blk: {
                 .cpu_arch = .riscv32,
                 .cpu_model = .{ .explicit = &@field(std.Target.riscv.cpu, name) },
                 .os_tag = esp_os_tag(name),
-                .abi = .none,
+                .abi = .sf,
             }};
         }
     }
 
-    // MACF group: has FPU — use eabihf ABI.
+    // MACF group: has FPU — IDF compiles it with -mabi=ilp32f.
     const macf_models = .{
         "esp32h4",     "esp32p4",
         "esp32p4eco4", "esp32s31",
@@ -204,7 +204,7 @@ const riscv_targets: []const std.Target.Query = blk: {
                 .cpu_arch = .riscv32,
                 .cpu_model = .{ .explicit = &@field(std.Target.riscv.cpu, name) },
                 .os_tag = esp_os_tag(name),
-                .abi = .eabihf,
+                .abi = .f32,
             }};
         }
     }
@@ -217,7 +217,7 @@ const riscv_targets: []const std.Target.Query = blk: {
                 .cpu_arch = .riscv32,
                 .cpu_model = .{ .explicit = &std.Target.riscv.cpu.rv32imc },
                 .os_tag = .freestanding,
-                .abi = .none,
+                .abi = .sf,
                 .cpu_features_add = std.Target.riscv.featureSet(&.{ .zifencei, .zicsr }),
             },
             // MAC: c5, c6, c61, h2, h21
@@ -225,7 +225,7 @@ const riscv_targets: []const std.Target.Query = blk: {
                 .cpu_arch = .riscv32,
                 .cpu_model = .{ .explicit = &std.Target.riscv.cpu.rv32imac },
                 .os_tag = .freestanding,
-                .abi = .none,
+                .abi = .sf,
                 .cpu_features_add = std.Target.riscv.featureSet(&.{ .zifencei, .zicsr }),
             },
             // MACF: h4, s31, p4, p4eco4
@@ -233,7 +233,7 @@ const riscv_targets: []const std.Target.Query = blk: {
                 .cpu_arch = .riscv32,
                 .cpu_model = .{ .explicit = &std.Target.riscv.cpu.rv32imafc },
                 .os_tag = .freestanding,
-                .abi = .eabihf,
+                .abi = .f32,
                 .cpu_features_add = std.Target.riscv.featureSet(&.{ .zifencei, .zicsr }),
             },
         };
