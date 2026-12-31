@@ -1,4 +1,5 @@
 const std = @import("std");
+const sanitize_sections = @import("tools/sanitize_sections.zig");
 
 pub fn build(b: *std.Build) !void {
     const target = b.standardTargetOptions(.{
@@ -18,15 +19,16 @@ pub fn build(b: *std.Build) !void {
             .link_libc = true,
         }),
     });
+    obj.link_function_sections = true;
+    obj.link_data_sections = true;
     obj.root_module.addImport("esp_idf", idf_wrapped_modules(b));
 
-    const obj_install = b.addInstallArtifact(obj, .{
-        .dest_dir = .{
-            .override = .{
-                .custom = "obj",
-            },
-        },
-    });
+    const sanitized_obj = sanitize_sections.addStep(b, obj);
+    const obj_install = b.addInstallFileWithDir(
+        sanitized_obj,
+        .{ .custom = "obj" },
+        obj.out_filename,
+    );
     b.getInstallStep().dependOn(&obj_install.step);
 }
 
