@@ -95,7 +95,13 @@ if(NOT EXISTS "${TRANSLATE_C_BIN}")
 else()
     message(STATUS "Using cached translate_c-standalone: ${TRANSLATE_C_BIN}")
 endif()
-set(BINDGEN "${TRANSLATE_C_BIN}/translate-c")
+# The Windows bootstrap asset ships bin/translate-c.exe; without the suffix
+# execute_process can't launch it (no such file or directory).
+if(HOST_OS_LOWER MATCHES "windows|win")
+    set(BINDGEN "${TRANSLATE_C_BIN}/translate-c.exe")
+else()
+    set(BINDGEN "${TRANSLATE_C_BIN}/translate-c")
+endif()
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Helper to invoke translate-c (mirrors zig_run from zig-runner.cmake)
