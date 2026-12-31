@@ -295,7 +295,7 @@ pub fn iomuxOut(gpio_num: GpioNum, func: c_int, oen_inv: bool) void {
 // ---------------------------------------------------------------------------
 
 pub fn dumpIOConfiguration(out_stream: ?*std.c.FILE, io_bit_mask: u64) !void {
-    try errors.espCheckError(sys.gpio_dump_io_configuration(out_stream, io_bit_mask));
+    try errors.espCheckError(sys.gpio_dump_io_configuration(@ptrCast(@alignCast(out_stream)), io_bit_mask));
 }
 
 // ---------------------------------------------------------------------------
@@ -354,7 +354,7 @@ pub const ETM = struct {
         try errors.espCheckError(sys.esp_etm_del_task(task));
     }
     pub fn dump(out_stream: ?*std.c.FILE) !void {
-        try errors.espCheckError(sys.esp_etm_dump(out_stream));
+        try errors.espCheckError(sys.esp_etm_dump(@ptrCast(@alignCast(out_stream))));
     }
 };
 
