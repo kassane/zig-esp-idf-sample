@@ -56,15 +56,20 @@ string(REGEX REPLACE "pub const portTICK_PERIOD_MS[^;]*;" "" FILE_CONTENT "${FIL
 # Remove uart_config_t (will be replaced with custom version)
 string(REGEX REPLACE "pub const uart_config_t = opaque[^;]*;" "" FILE_CONTENT "${FILE_CONTENT}")
 
+# Remove i2c_master_bus_config_t (bitfield flags demotes it to opaque;
+# replaced with a bit-packed mirror)
+string(REGEX REPLACE "pub const i2c_master_bus_config_t = opaque \\{[^}]*\\};" "" FILE_CONTENT "${FILE_CONTENT}")
+
 # ============================================================================
 # Handle bitfield-related opaque types and unions
 # ============================================================================
-string(REGEX REPLACE "(//[^\n]*\n?)*const struct_unnamed_[0-9]+ = opaque {};( //[^\n]*\n?)*" "" FILE_CONTENT "${FILE_CONTENT}")
-string(REGEX REPLACE "(//[^\n]*\n?)*const union_unnamed_[0-9]+ = extern union \\{\n    unnamed_0: struct_unnamed_[0-9]+,\n    val: u32,\n\\};( //[^\n]*\n?)*" "" FILE_CONTENT "${FILE_CONTENT}")
-string(REGEX REPLACE "unnamed_0: struct_unnamed_[0-9]+,\n?" "" FILE_CONTENT "${FILE_CONTENT}")
-string(REGEX REPLACE "([a-zA-Z0-9_]+): ((\\[[0-9]+\\])?)(struct|union)_unnamed_[0-9]+" "\\1: \\2u32" FILE_CONTENT "${FILE_CONTENT}")
-string(REGEX REPLACE "zeroes\\((struct|union)_unnamed_[0-9]+\\)" "zeroes(u32)" FILE_CONTENT "${FILE_CONTENT}")
-string(REGEX REPLACE "zeroes\\((\\[[0-9]+\\])(struct|union)_unnamed_[0-9]+\\)" "zeroes(\\1u32)" FILE_CONTENT "${FILE_CONTENT}")
+# translate-c demotes structs/unions that contain bitfields, emitting private
+# `struct_unnamed_N`/`union_unnamed_N` aliases marked opaque.  Their C payload
+# is a u32, so alias them to u32 instead of deleting the definition: every
+# reference (struct fields, __helpers.zeroes calls) keeps resolving.  Genuine
+# anonymous unions (e.g. esp_bt_uuid_t) are left alone.  Whole structs that got
+# demoted because of such a field are replaced by hand-written patches below.
+string(REGEX REPLACE "const (struct|union)_unnamed_([0-9]+) = opaque \\{\\};" "const \\1_unnamed_\\2 = u32;" FILE_CONTENT "${FILE_CONTENT}")
 
 # ============================================================================
 # Fix peripheral register structs (lp_*, gpio_dev_t, i2c_dev_t, etc.)
@@ -159,6 +164,11 @@ endif()
 # Add UART patches
 list(APPEND PATCH_FILES
         "uart/uart_config_t.zig"
+)
+
+# Add I2C patches
+list(APPEND PATCH_FILES
+        "i2c/i2c_master_bus_config_t.zig"
 )
 
 # Apply each patch file

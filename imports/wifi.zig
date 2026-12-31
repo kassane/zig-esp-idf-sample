@@ -398,37 +398,39 @@ pub const Internal = struct {
 };
 
 pub fn init_config_default() sys.wifi_init_config_t {
-    var cfg = sys.wifi_init_config_t{
-        .osi_funcs = @extern(*sys.wifi_osi_funcs_t, .{ .name = "g_wifi_osi_funcs" }),
-        .wpa_crypto_funcs = sys.g_wifi_default_wpa_crypto_funcs,
-        .static_rx_buf_num = sys.CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM,
-        .dynamic_rx_buf_num = sys.CONFIG_ESP_WIFI_DYNAMIC_RX_BUFFER_NUM,
-        .tx_buf_type = sys.CONFIG_ESP_WIFI_TX_BUFFER_TYPE,
-        .static_tx_buf_num = sys.WIFI_STATIC_TX_BUFFER_NUM,
-        .dynamic_tx_buf_num = sys.WIFI_DYNAMIC_TX_BUFFER_NUM,
-        .rx_mgmt_buf_type = sys.CONFIG_ESP_WIFI_DYNAMIC_RX_MGMT_BUF,
-        .rx_mgmt_buf_num = sys.WIFI_RX_MGMT_BUF_NUM_DEF,
-        .cache_tx_buf_num = sys.WIFI_CACHE_TX_BUFFER_NUM,
-        .csi_enable = sys.WIFI_CSI_ENABLED,
-        .ampdu_rx_enable = sys.WIFI_AMPDU_RX_ENABLED,
-        .ampdu_tx_enable = sys.WIFI_AMPDU_TX_ENABLED,
-        .amsdu_tx_enable = sys.WIFI_AMSDU_TX_ENABLED,
-        .nvs_enable = sys.WIFI_NVS_ENABLED,
-        .nano_enable = sys.WIFI_NANO_FORMAT_ENABLED,
-        .rx_ba_win = sys.WIFI_DEFAULT_RX_BA_WIN,
-        .wifi_task_core_id = sys.WIFI_TASK_CORE_ID,
-        .beacon_max_len = sys.WIFI_SOFTAP_BEACON_MAX_LEN,
-        .mgmt_sbuf_num = sys.WIFI_MGMT_SBUF_NUM,
-        .feature_caps = sys.WIFI_FEATURE_CAPS,
-        .sta_disconnected_pm = sys.WIFI_STA_DISCONNECTED_PM_ENABLED != 0,
-        .espnow_max_encrypt_num = sys.CONFIG_ESP_WIFI_ESPNOW_MAX_ENCRYPT_NUM,
-        .tx_hetb_queue_num = sys.WIFI_TX_HETB_QUEUE_NUM,
-        .dump_hesigb_enable = sys.WIFI_DUMP_HESIGB_ENABLED != 0,
-        .magic = sys.WIFI_INIT_CONFIG_MAGIC,
-    };
+    // Zeroes + field-by-field assignment: IDF adds fields to this struct
+    // (6.1: privacy_enhancements, rmac_auto_reset_int, wifi_task_stack_size),
+    // and a struct literal must initialise every field, so guard them below.
+    var cfg = sys.__helpers.zeroes(sys.wifi_init_config_t);
+    cfg.osi_funcs = @extern(*sys.wifi_osi_funcs_t, .{ .name = "g_wifi_osi_funcs" });
+    cfg.wpa_crypto_funcs = sys.g_wifi_default_wpa_crypto_funcs;
+    cfg.static_rx_buf_num = sys.CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM;
+    cfg.dynamic_rx_buf_num = sys.CONFIG_ESP_WIFI_DYNAMIC_RX_BUFFER_NUM;
+    cfg.tx_buf_type = sys.CONFIG_ESP_WIFI_TX_BUFFER_TYPE;
+    cfg.static_tx_buf_num = sys.WIFI_STATIC_TX_BUFFER_NUM;
+    cfg.dynamic_tx_buf_num = sys.WIFI_DYNAMIC_TX_BUFFER_NUM;
+    cfg.rx_mgmt_buf_type = sys.CONFIG_ESP_WIFI_DYNAMIC_RX_MGMT_BUF;
+    cfg.rx_mgmt_buf_num = sys.WIFI_RX_MGMT_BUF_NUM_DEF;
+    cfg.cache_tx_buf_num = sys.WIFI_CACHE_TX_BUFFER_NUM;
+    cfg.csi_enable = sys.WIFI_CSI_ENABLED;
+    cfg.ampdu_rx_enable = sys.WIFI_AMPDU_RX_ENABLED;
+    cfg.ampdu_tx_enable = sys.WIFI_AMPDU_TX_ENABLED;
+    cfg.amsdu_tx_enable = sys.WIFI_AMSDU_TX_ENABLED;
+    cfg.nvs_enable = sys.WIFI_NVS_ENABLED;
+    cfg.nano_enable = sys.WIFI_NANO_FORMAT_ENABLED;
+    cfg.rx_ba_win = sys.WIFI_DEFAULT_RX_BA_WIN;
+    cfg.wifi_task_core_id = sys.WIFI_TASK_CORE_ID;
+    cfg.beacon_max_len = sys.WIFI_SOFTAP_BEACON_MAX_LEN;
+    cfg.mgmt_sbuf_num = sys.WIFI_MGMT_SBUF_NUM;
+    cfg.feature_caps = sys.WIFI_FEATURE_CAPS;
+    cfg.sta_disconnected_pm = sys.WIFI_STA_DISCONNECTED_PM_ENABLED != 0;
+    cfg.espnow_max_encrypt_num = sys.CONFIG_ESP_WIFI_ESPNOW_MAX_ENCRYPT_NUM;
+    cfg.tx_hetb_queue_num = sys.WIFI_TX_HETB_QUEUE_NUM;
+    cfg.dump_hesigb_enable = sys.WIFI_DUMP_HESIGB_ENABLED != 0;
+    cfg.magic = sys.WIFI_INIT_CONFIG_MAGIC;
     // Fields added in idf version 6.1
     if (comptime @hasField(sys.wifi_init_config_t, "privacy_enhancements")) {
-        cfg.privacy_enhancements = sys.WIFI_PRIVACY_ENHANCEMENTS_ENABLED != 0;
+        cfg.privacy_enhancements = comptime @hasDecl(sys, "CONFIG_ESP_WIFI_PRIVACY_ENHANCEMENTS_ENABLED");
     }
     if (comptime @hasField(sys.wifi_init_config_t, "rmac_auto_reset_int")) {
         cfg.rmac_auto_reset_int = sys.WIFI_RMAC_AUTO_RESET_INTERVAL;

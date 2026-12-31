@@ -147,7 +147,10 @@ The build system intelligently selects the appropriate Zig toolchain:
 **RISC-V targets (all variants including H4/P4):**
 - Works with both **upstream Zig** and **Espressif's Zig fork**
 - Upstream Zig: uses `riscv32-freestanding-sf` / `riscv32-freestanding-f32` with ISA profiles (`rv32imc`, `rv32imac`, `rv32imafc`) plus `zicsr,zifencei`
-- Espressif fork: uses named CPU models (e.g. `esp32c6`, `esp32p4`) with exact feature sets
+- Espressif fork: uses named CPU models (e.g. `esp32c6`, `esp32p4`) with exact feature sets;
+  the OS tag already pins the model, so `-mcpu` is only needed for eco variants
+  (`esp32c61eco0`, `esp32p4eco4`), which have no OS tag of their own — use the base
+  chip's tag plus `-mcpu=<eco model>` (e.g. `riscv32-esp32p4-none -mcpu esp32p4eco4`)
 - Build system auto-detects which toolchain is in use and selects the right CPU model
 
 **Xtensa targets (ESP32, ESP32-S2, ESP32-S3):**
@@ -164,17 +167,20 @@ For advanced users who want to understand or modify the build system:
 **Key CMake files:**
 - `cmake/zig-config.cmake` → Main configuration, target detection, component discovery
 - `cmake/zig-download.cmake` → Automatic Zig toolchain download
+- `cmake/bindgen.cmake` → Automatic `translate_c-standalone` download and run
 - `cmake/zig-runner.cmake` → Helper functions for running Zig commands
-- `cmake/bindings.cmake` → get esp-rs/esp-idf-sys bindings header
+- `cmake/bindings.cmake` → get esp-rs/esp-idf bindings header
 - `cmake/extra-components.cmake` → helper to add more components
 - `cmake/patch.cmake` → Post-processing patches for generated bindings
 
 **Bindings generation flow:**
 1. CMake collects all IDF component include paths
 2. Detects managed components and adds their paths
-3. Runs `zig translate-c` on `include/stubs.h` with all includes
+3. Runs the standalone `translate-c` CLI on `include/stubs.h` with all includes
+   (freestanding target: `xtensa-freestanding-none` / `riscv32-freestanding-sf|f32`)
 4. Generates `imports/idf-sys.zig` with raw C bindings
-5. Applies target-specific patches (ESP32-H2, H4, P4)
+5. Applies patches: opaque bitfield aliases are retyped to `u32`, and structs
+   translate-c demoted to `opaque` are replaced by hand-written mirrors in `patches/`
 6. Zig code imports via `@import("sys")` or high-level `@import("esp_idf")`
 
 **Zig module structure:**
@@ -247,16 +253,19 @@ This architecture allows safe, idiomatic Zig code while maintaining full access 
        │            └──────────┬──────────┘
        │                       │
        │            ┌──────────▼──────────┐
-       │            │  zig translate-c    │
+       │            │  translate-c CLI    │
+       │            │  (translate_c-      │
+       │            │   standalone)       │
        │            │  stubs.h →          │
        │            │  idf-sys.zig        │
        │            └──────────┬──────────┘
        │                       │
        │            ┌──────────▼──────────┐
        │            │  patch.cmake        │
-       │            │  • Fix bitfields    │
-       │            │  • Target patches   │
-       │            │    (H2, H4, P4)     │
+       │            │  • Bitfield opaque  │
+       │            │    aliases → u32    │
+       │            │  • Mirror demoted   │
+       │            │    structs (patches/)│
        │            └──────────┬──────────┘
        │                       │
        │                       ▼

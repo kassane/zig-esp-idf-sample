@@ -27,16 +27,24 @@ Like [esp-rs](https://github.com/espressif/rust-esp32-example/blob/main/docs/rus
 ### Targets available
 
 ```bash
-$> zig build-lib --show-builtin -target xtensa-freestanding-none -mcpu=(empty or any text)
+$> zig build-lib --show-builtin -target xtensa-esp32-none -mcpu=
 
 info: available CPUs for architecture 'xtensa':
  esp32
  esp32s2
  esp32s3
  esp8266
+ xtensa
 
 error: unknown CPU: ''
 ```
+
+The Espressif fork adds Espressif OS tags (`xtensa-esp32-none`, `xtensa-esp32s2-none`,
+`xtensa-esp32s3-none`) so libc/header selection matches ESP-IDF, and the tag already
+pins the CPU model — no `-mcpu` needed. Pass an unknown `-mcpu` value only to list
+available CPUs. Plain `xtensa-freestanding-none` still works for probes that need no
+OS (e.g. binding generation, where the standalone `translate-c` CLI rejects Espressif
+OS tags).
 
 **Note:** Freestanding targets are not listed on `zig targets | jq .libc` (triple-targets)
 
@@ -51,7 +59,7 @@ Similar to [Targets available](#targets-available) command, add `-mcpu` or `-Dcp
 
 **e.g.:**
 ```bash
-$> zig build-lib --show-builtin -target xtensa-freestanding-none -mcpu=esp32+
+$> zig build-lib --show-builtin -target xtensa-esp32-none -mcpu=esp32+
 
 info: available CPU features for architecture 'xtensa':
  bool: Enable Xtensa Boolean extension
@@ -105,7 +113,7 @@ error: unknown CPU feature: ''
 **Note:** If like syntax-highlighting use `| bat -p -l zig` pipeline command or save this output as `builtin.zig` and open on your code editor.
 
 ```bash
-$> zig build-lib --show-builtin -target xtensa-freestanding-none -mcpu=esp32s3
+$> zig build-lib --show-builtin -target xtensa-esp32s3-none
 ```
 ```zig
 const std = @import("std");
@@ -159,7 +167,7 @@ pub const cpu: std.Target.Cpu = .{
 };
 /// Deprecated; to be removed in 0.18.0. Use `target.os` instead.
 pub const os: std.Target.Os = .{
-    .tag = .freestanding,
+    .tag = .esp32s3,
     .version_range = .{ .none = {} },
 };
 pub const target: std.Target = .{

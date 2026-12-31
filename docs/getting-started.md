@@ -244,7 +244,7 @@ zig-esp-idf-sample/
 │   └── panic.zig         # Zig panic handler, error return traces.
 │
 ├── include/              # C headers for binding generation
-│   ├── stubs.h                 # Core ESP-IDF headers (input to zig translate-c)
+│   ├── stubs.h                 # Core ESP-IDF headers (input to translate-c)
 │   ├── wifi_stubs.h            # WiFi macro wrappers
 │   ├── bt_stubs.h              # Bluetooth macro wrappers
 │   ├── matter_stubs.h          # C wrapper interface for esp_matter (C++ component)

@@ -29,7 +29,6 @@ export fn app_main() callconv(.c) void {
         .flags = .{
             .enable_internal_pullup = 1,
             .allow_pd = 0,
-            .clk_flags = 0,
         },
     };
 
