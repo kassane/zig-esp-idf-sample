@@ -6,12 +6,12 @@
 # as a reference (helps when improving stubs.h or comparing generated bindings).
 #
 # Huge thanks to the esp-rs community for maintaining esp-idf-sys
-# Repository: https://github.com/esp-rs/esp-idf-sys
-# bindings.h:  https://github.com/esp-rs/esp-idf-sys/blob/master/src/include/esp-idf/bindings.h
+# Repository: https://github.com/esp-rs/esp-idf
+# bindings.h:  https://github.com/esp-rs/esp-idf/blob/master/esp-idf-sys/src/include/esp-idf/bindings.h
 # ────────────────────────────────────────────────────────────────────────────────
 
 set(BINDINGS_URL
-    "https://raw.githubusercontent.com/esp-rs/esp-idf-sys/refs/heads/master/src/include/esp-idf/bindings.h"
+    "https://raw.githubusercontent.com/esp-rs/esp-idf/refs/heads/master/esp-idf-sys/src/include/esp-idf/bindings.h"
 )
 set(BINDINGS_ESP_RS "${CMAKE_SOURCE_DIR}/include/bindings.h")
 if(NOT EXISTS "${BINDINGS_ESP_RS}")
