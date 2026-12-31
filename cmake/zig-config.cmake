@@ -374,6 +374,13 @@ set(INCLUDE_DIRS
     "${IDF_PATH}/components/esp_usb_cdc_rom_console/include"
     "${CMAKE_SOURCE_DIR}/build/config"
 )
+# ESP-IDF 6+ splits HAL headers into per-peripheral `esp_hal_*` components; chip-specific
+# headers live under `esp_hal_*/<target>/include`. Glob them so every chip resolves its
+# `hal/*.h` types (e.g. hal/hmac_types.h pulled in by esp_ds.h -> esp_hmac.h on chips
+# with CONFIG_SOC_DIG_SIGN_SUPPORTED — esp32 has no dig_sign, hence it never failed).
+file(GLOB ESP_HAL_MODEL_INCLUDES "${IDF_PATH}/components/esp_hal_*/${TARGET_IDF_MODEL}/include")
+file(GLOB ESP_HAL_COMMON_INCLUDES "${IDF_PATH}/components/esp_hal_*/include")
+list(APPEND INCLUDE_DIRS ${ESP_HAL_MODEL_INCLUDES} ${ESP_HAL_COMMON_INCLUDES})
 # Toolchain system includes (separate from regular includes)
 set(SYSTEM_INCLUDE_DIRS
     "${TOOLCHAIN_SYS_INCLUDE}"
