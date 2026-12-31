@@ -62,7 +62,7 @@ if(NOT EXISTS "${TRANSLATE_C_BIN}")
 
     if(HOST_OS_LOWER MATCHES "windows|win")
         execute_process(
-            COMMAND powershell -NoProfile -ExecutionPolicy Bypass
+            COMMAND pwsh -NoProfile -ExecutionPolicy Bypass
             -Command "Expand-Archive -Path '${TRANSLATE_C_ARCHIVE}' -DestinationPath '${TRANSLATE_C_DIR}' -Force"
             RESULT_VARIABLE extract_result
         )
