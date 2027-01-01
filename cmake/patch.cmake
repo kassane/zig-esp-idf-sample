@@ -29,47 +29,12 @@ if(NOT DEFINED HAS_ESP_DSP)
     set(HAS_ESP_DSP 0)
 endif()
 
-# message(STATUS "Component detection:")
-# message(STATUS "  HAS_LED_STRIP: ${HAS_LED_STRIP}")
-# message(STATUS "  HAS_ESP_DSP: ${HAS_ESP_DSP}")
-
 # ============================================================================
 # Remove problematic definitions
 # ============================================================================
 
-# WiFi patches (only for WiFi-enabled targets)
-if(WIFI_SUPPORTED)
-    string(REGEX REPLACE "pub const wifi_sta_config_t[^;]*;" "" FILE_CONTENT "${FILE_CONTENT}")
-    string(REGEX REPLACE "pub const wifi_ap_config_t[^;]*;" "" FILE_CONTENT "${FILE_CONTENT}")
-    string(REGEX REPLACE "pub const wifi_config_t = opaque \\{[^}]*\\};" "" FILE_CONTENT "${FILE_CONTENT}")
-    string(REGEX REPLACE "pub const g_wifi_osi_funcs = @compileError\\(\"[^\"]*\"\\)[^;]*;" "" FILE_CONTENT "${FILE_CONTENT}")
-    # Ensure wifi_bss_max_idle_config_t exists (added in IDF v5.5+, missing on older versions)
-    string(FIND "${FILE_CONTENT}" "wifi_bss_max_idle_config_t" _BSS_MAX_IDLE_POS)
-    if(_BSS_MAX_IDLE_POS EQUAL -1)
-        string(APPEND FILE_CONTENT "\npub const wifi_bss_max_idle_config_t = extern struct { period: u16 = 0, protected_keep_alive: bool = false };")
-    endif()
-endif()
-
 # Remove portTICK_PERIOD_MS (will be replaced with custom version)
 string(REGEX REPLACE "pub const portTICK_PERIOD_MS[^;]*;" "" FILE_CONTENT "${FILE_CONTENT}")
-
-# Remove uart_config_t (will be replaced with custom version)
-string(REGEX REPLACE "pub const uart_config_t = opaque[^;]*;" "" FILE_CONTENT "${FILE_CONTENT}")
-
-# Remove i2c_master_bus_config_t (bitfield flags demotes it to opaque;
-# replaced with a bit-packed mirror)
-string(REGEX REPLACE "pub const i2c_master_bus_config_t = opaque \\{[^}]*\\};" "" FILE_CONTENT "${FILE_CONTENT}")
-
-# ============================================================================
-# Handle bitfield-related opaque types and unions
-# ============================================================================
-# translate-c demotes structs/unions that contain bitfields, emitting private
-# `struct_unnamed_N`/`union_unnamed_N` aliases marked opaque.  Their C payload
-# is a u32, so alias them to u32 instead of deleting the definition: every
-# reference (struct fields, __helpers.zeroes calls) keeps resolving.  Genuine
-# anonymous unions (e.g. esp_bt_uuid_t) are left alone.  Whole structs that got
-# demoted because of such a field are replaced by hand-written patches below.
-string(REGEX REPLACE "const (struct|union)_unnamed_([0-9]+) = opaque \\{\\};" "const \\1_unnamed_\\2 = u32;" FILE_CONTENT "${FILE_CONTENT}")
 
 # ============================================================================
 # Fix peripheral register structs (lp_*, gpio_dev_t, i2c_dev_t, etc.)
@@ -134,41 +99,6 @@ set(PATCH_DIR "${CMAKE_CURRENT_LIST_DIR}/../patches")
 # Define patches to apply
 set(PATCH_FILES
     "porttick_period_ms.zig"
-)
-
-# Add target-specific patches
-if(IDF_TARGET STREQUAL "esp32p4")
-    list(APPEND PATCH_FILES "xport_can_yield.zig")
-endif()
-
-# Add WiFi patches
-if(WIFI_SUPPORTED)
-    list(APPEND PATCH_FILES
-        "wifi/wifi_sta_config_t.zig"
-        "wifi/wifi_ap_config_t.zig"
-        "wifi/wifi_config_t.zig"
-    )
-endif()
-
-# Add LED Strip patches
-if(HAS_LED_STRIP EQUAL 1)
-    list(APPEND PATCH_FILES
-        "led_strip/led_strip_rmt_extra_config_20.zig"
-        "led_strip/led_strip_struct_format_layout_15.zig"
-        "led_strip/led_color_component_format_t.zig"
-        "led_strip/led_strip_rmt_config_t.zig"
-        "led_strip/led_strip_config_t.zig"
-    )
-endif()
-
-# Add UART patches
-list(APPEND PATCH_FILES
-        "uart/uart_config_t.zig"
-)
-
-# Add I2C patches
-list(APPEND PATCH_FILES
-        "i2c/i2c_master_bus_config_t.zig"
 )
 
 # Apply each patch file
