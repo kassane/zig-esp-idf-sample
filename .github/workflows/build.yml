@@ -11,7 +11,7 @@ on:
 
 env:
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-  ZIG_VERSION: "0.17.1"
+  ZIG_VERSION: "0.18.0-dev.2060+b37ec0cd4"
 
 jobs:
   format-check:

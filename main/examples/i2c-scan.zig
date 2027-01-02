@@ -29,7 +29,6 @@ export fn app_main() callconv(.c) void {
         .flags = .{
             .enable_internal_pullup = 1,
             .allow_pd = 0,
-            .clk_flags = 0,
         },
     };
 
@@ -64,7 +63,11 @@ export fn app_main() callconv(.c) void {
 }
 
 pub const panic = idf.esp_panic.panic;
+pub const os = idf.heap.os;
+
 pub const std_options: std.Options = .{
+    // ESP targets cannot unwind or read their own ELF debug info.
+    .allow_stack_tracing = false,
     .log_level = switch (builtin.mode) {
         .debug => .debug,
         else => .info,

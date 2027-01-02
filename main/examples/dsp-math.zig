@@ -162,7 +162,11 @@ fn main() callconv(.c) void {
 }
 
 pub const panic = idf.esp_panic.panic;
+pub const os = idf.heap.os;
+
 pub const std_options: std.Options = .{
+    // ESP targets cannot unwind or read their own ELF debug info.
+    .allow_stack_tracing = false,
     .log_level = .info,
     .logFn = idf.log.espLogFn,
 };

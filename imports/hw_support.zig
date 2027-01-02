@@ -1,4 +1,5 @@
 const sys = @import("sys");
+const builtin = @import("builtin");
 
 /// Rewrite of C-code in: esp-idf/components/esp_hw_support/include
 ///
@@ -14,12 +15,12 @@ pub const cpu = struct {
             return 0;
         }
 
-        if (@hasDecl(sys, "CONFIG_IDF_TARGET_ARCH_XTENSA")) {
-            return @intCast(xt_utils_get_core_id());
-        } else if (@hasDecl(sys, "CONFIG_IDF_TARGET_ARCH_RISCV")) {
-            return @intCast(rv_utils_get_core_id());
-        } else {
-            @compileError("Unexpected target architecture: " ++ sys.CONFIG_IDF_TARGET_ARCH);
+        // Dispatch on the *compiled* architecture, not CONFIG_ macros: the generated
+        // bindings describe the chip in sdkconfig, which may differ from the Zig target.
+        switch (builtin.cpu.arch) {
+            .xtensa => return @intCast(xt_utils_get_core_id()),
+            .riscv32 => return @intCast(rv_utils_get_core_id()),
+            else => @compileError("Unexpected target architecture: " ++ builtin.cpu.arch.name()),
         }
     }
 
@@ -50,7 +51,7 @@ pub const cpu = struct {
     /// or return addresses, this function will convert the PC value to a virtual
     /// address. Otherwise, the PC is just returned
     pub inline fn pcToAddr(pc: u32) u32 {
-        if (@hasDecl(sys, "CONFIG_IDF_TARGET_ARCH_XTENSA")) {
+        if (builtin.cpu.arch == .xtensa) {
             // Xtensa stores window rotation in PC[31:30]
             return ((pc & 0x3fffffff) | 0x40000000);
         } else {

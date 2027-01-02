@@ -15,7 +15,7 @@ More information about building and using Zig with ESP-IDF can be found in the [
 
 ## Prerequisites
 
-- [Zig](https://ziglang.org/download) toolchain - v0.17.0 or master
+- [Zig](https://ziglang.org/download) toolchain - v0.18.0 or master
 - [ESP-IDF](https://github.com/espressif/esp-idf) - v5.x or v6.x or master
 
 ### Targets Allowed
@@ -34,25 +34,25 @@ More information about building and using Zig with ESP-IDF can be found in the [
     <td><strong>ESP32</strong></td>
     <td>Xtensa LX6</td>
     <td>Dual-core, WiFi, BT Classic, BLE</td>
-    <td><code>-Dtarget=xtensa-freestanding-none -Dcpu=esp32</code></td>
+    <td><code>-Dtarget=xtensa-esp32-none -Dcpu=esp32</code></td>
   </tr>
   <tr>
     <td><strong>ESP32-S2</strong></td>
     <td>Xtensa LX7</td>
     <td>Single-core, WiFi, USB OTG</td>
-    <td><code>-Dtarget=xtensa-freestanding-none -Dcpu=esp32s2</code></td>
+    <td><code>-Dtarget=xtensa-esp32s2-none -Dcpu=esp32s2</code></td>
   </tr>
   <tr>
     <td><strong>ESP32-S3</strong></td>
     <td>Xtensa LX7</td>
     <td>Dual-core, WiFi, BLE 5.0, USB OTG, AI</td>
-    <td><code>-Dtarget=xtensa-freestanding-none -Dcpu=esp32s3</code></td>
+    <td><code>-Dtarget=xtensa-esp32s3-none -Dcpu=esp32s3</code></td>
   </tr>
   <tr>
     <td><strong>ESP32-C2</strong></td>
     <td>RISC-V</td>
     <td>Single-core, WiFi, BLE 5.0, Low-cost</td>
-    <td rowspan="2"><code>-Dtarget=riscv32-freestanding-none -Dcpu=generic_rv32+m+c+zicsr+zifencei</code></td>
+    <td rowspan="2"><code>-Dtarget=riscv32-&lt;chip&gt;-sf -Dcpu=&lt;chip&gt;</code> (Espressif fork) / <code>-Dtarget=riscv32-freestanding-sf -Dcpu=rv32imc+zicsr+zifencei</code> (upstream)</td>
   </tr>
   <tr>
     <td><strong>ESP32-C3</strong></td>
@@ -63,7 +63,7 @@ More information about building and using Zig with ESP-IDF can be found in the [
     <td><strong>ESP32-C5</strong></td>
     <td>RISC-V</td>
     <td>Single-core, WiFi 6, BLE 5.0</td>
-    <td rowspan="5"><code>-Dtarget=riscv32-freestanding-none -Dcpu=generic_rv32+m+a+c+zicsr+zifencei</code></td>
+    <td rowspan="5"><code>-Dtarget=riscv32-&lt;chip&gt;-sf -Dcpu=&lt;chip&gt;</code> (Espressif fork) / <code>-Dtarget=riscv32-freestanding-sf -Dcpu=rv32imac+zicsr+zifencei</code> (upstream)</td>
   </tr>
   <tr>
     <td><strong>ESP32-C6</strong></td>
@@ -89,13 +89,13 @@ More information about building and using Zig with ESP-IDF can be found in the [
     <td><strong>ESP32-H4</strong></td>
     <td>RISC-V</td>
     <td>BLE 5.2, Zigbee, Thread, FPU, No WiFi</td>
-    <td><code>-Dtarget=riscv32-freestanding-eabihf -Dcpu=esp32h4</code> (Espressif fork) / <code>generic_rv32+m+a+c+f+zicsr+zifencei</code> (upstream)</td>
+    <td><code>-Dtarget=riscv32-esp32h4-f32 -Dcpu=esp32h4</code> (Espressif fork) / <code>-Dtarget=riscv32-freestanding-f32 -Dcpu=rv32imafc+zicsr+zifencei</code> (upstream)</td>
   </tr>
   <tr>
     <td><strong>ESP32-P4</strong></td>
     <td>RISC-V</td>
     <td>Dual-core, AI, DSP, FPU, No WiFi/BT</td>
-    <td><code>-Dtarget=riscv32-freestanding-eabihf -Dcpu=esp32p4</code> (Espressif fork) / <code>generic_rv32+m+a+c+f+zicsr+zifencei</code> (upstream)</td>
+    <td><code>-Dtarget=riscv32-esp32p4-f32 -Dcpu=esp32p4</code> (Espressif fork) / <code>-Dtarget=riscv32-freestanding-f32 -Dcpu=rv32imafc+zicsr+zifencei</code> (upstream)</td>
   </tr>
 </tbody>
 </table>
@@ -105,7 +105,7 @@ More information about building and using Zig with ESP-IDF can be found in the [
 > 
 > The upstream [Zig compiler](https://ziglang.org/download) (LLVM backend) does not support Xtensa architecture. For ESP32, ESP32-S2, and ESP32-S3 targets, you must use the [Espressif Zig fork](https://github.com/kassane/zig-espressif-bootstrap/releases).
 > 
-> - **RISC-V targets (all variants):** Works with upstream Zig ✅ (uses generic_rv32 fallback); named CPU models available with Espressif fork
+> - **RISC-V targets (all variants):** Works with upstream Zig ✅ (uses the `rv32im*` fallback); named CPU models available with Espressif fork
 > - **Xtensa targets (ESP32/S2/S3):** Requires [zig-xtensa](https://github.com/kassane/zig-espressif-bootstrap/releases) (auto-downloaded)
 > 
 > The build system automatically downloads the correct toolchain for your target.

@@ -6,6 +6,21 @@ const builtin = @import("builtin");
 
 pub const panic = std.debug.FullPanic(panicFn);
 
+/// Overrides for std's debug hooks (see `std.debug.SelfInfo`). ESP targets cannot
+/// read their own ELF debug info or unwind their frames, so `SelfInfo` is `void`.
+/// Paired with `std_options_debug_io` below, this lets a root module set
+/// `std_options.allow_stack_tracing = true` without pulling in `std.Io.Threaded`
+/// (which needs futex/getrandom). Traces capture nothing; rely on
+/// `@errorReturnTrace()` or ESP-IDF's own backtrace.
+pub const debug = struct {
+    pub const SelfInfo = void;
+};
+
+/// std.debug's own `Io` instance defaults to `Io.Threaded.global_single_threaded`.
+/// `std.Io.failing` simulates a system with no I/O: `std.debug.print` silently
+/// discards output. Use ESP-IDF logging (`idf.log`) instead.
+pub const std_options_debug_io = std.Io.failing;
+
 /// panic handler for esp-idf
 fn panicFn(msg: []const u8, first_trace_addr: ?usize) noreturn {
     // Safety-check panics will provide first_trace_addr to the code that triggered them,
@@ -19,6 +34,7 @@ fn panicFn(msg: []const u8, first_trace_addr: ?usize) noreturn {
     const terminal: std.Io.Terminal = .{
         .writer = &writer,
         .mode = .escape_codes,
+        .style = .{},
     };
 
     message: {
@@ -55,6 +71,7 @@ pub fn printErrorAbort(err: anyerror) noreturn {
     const terminal: std.Io.Terminal = .{
         .writer = &writer,
         .mode = .escape_codes,
+        .style = .{},
     };
 
     message: {

@@ -200,6 +200,7 @@ zig-esp-idf-sample/
 │       └── matter-light.zig      # Matter On/Off Light
 │       └── panic-check.zig       # Checked illegal behaviour
 │       └── error-return-traces.zig   # Error handling
+│       └── struct-layout-check.zig   # Bindings layout regression check
 │
 ├── imports/              # Zig API wrappers and bindings
 │   ├── idf.zig           # Main ESP-IDF facade module
@@ -244,7 +245,7 @@ zig-esp-idf-sample/
 │   └── panic.zig         # Zig panic handler, error return traces.
 │
 ├── include/              # C headers for binding generation
-│   ├── stubs.h                 # Core ESP-IDF headers (input to zig translate-c)
+│   ├── stubs.h                 # Core ESP-IDF headers (input to translate-c)
 │   ├── wifi_stubs.h            # WiFi macro wrappers
 │   ├── bt_stubs.h              # Bluetooth macro wrappers
 │   ├── matter_stubs.h          # C wrapper interface for esp_matter (C++ component)
@@ -678,6 +679,8 @@ All examples are in `main/examples/`:
 - `dsp-math.zig` - FFT + power spectrum via DSP (requires `espressif/esp-dsp`)
 - `matter-light.zig` - Matter On/Off Light device (requires `espressif/esp_matter`, IDF v5.x, 4 MB flash)
 - `panic-check.zig` - Demonstrates @panic() and checked illegal behaviour at runtime.
+- `error-return-traces.zig` - Prints error return traces via `@errorReturnTrace()`.
+- `struct-layout-check.zig` - Comptime assertions that patched bindings keep nested structs and unions intact (issue #88), plus `allow_stack_tracing = true` with std's debug hooks overridden.
 
 ### Configuration
 

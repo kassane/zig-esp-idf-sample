@@ -27,7 +27,7 @@ const builtin = @import("builtin");
 //   21-30    (reserved)
 //   31       invalid
 // ---------------------------------------------------------------------------
-pub const Caps = packed struct(u32) {
+pub const Caps = bitpack struct(u32) {
     exec: bool = false, // bit  0  — requires CONFIG_HEAP_HAS_EXEC_HEAP
     @"32bit": bool = false, // bit  1
     @"8bit": bool = false, // bit  2
@@ -245,20 +245,26 @@ pub const MultiHeapAllocator = struct {
 pub const VPortAllocator = struct {
     const Self = @This();
 
+    /// FreeRTOS `pvPortMalloc`/`vPortFree` — thread-safe, so this is safe as
+    /// `std.heap.page_allocator`'s backing allocator.
+    pub const vtable: std.mem.Allocator.VTable = .{
+        .alloc = alloc,
+        .resize = resize,
+        .remap = remap,
+        .free = free,
+    };
+
+    pub const page_allocator: std.mem.Allocator = .{
+        .ptr = undefined,
+        .vtable = &vtable,
+    };
+
     pub fn init() Self {
         return .{};
     }
 
     pub fn allocator(self: *Self) std.mem.Allocator {
-        return .{
-            .ptr = self,
-            .vtable = &.{
-                .alloc = alloc,
-                .resize = resize,
-                .remap = remap,
-                .free = free,
-            },
-        };
+        return .{ .ptr = self, .vtable = &vtable };
     }
 
     pub fn freeSize(_: Self) usize {
@@ -323,4 +329,17 @@ pub const TRACE = struct {
     pub fn summary(sum: [*c]sys.heap_trace_summary_t) !void {
         try errors.espCheckError(sys.heap_trace_summary(sum));
     }
+};
+
+// ---------------------------------------------------------------------------
+// std platform override
+// ---------------------------------------------------------------------------
+
+/// std's `heap.page_allocator` uses `root.os.heap.page_allocator` when present.
+/// Root modules expose this as `pub const os = idf.heap.os;` so std's allocators
+/// use the FreeRTOS heap instead of `mmap`, which ESP-IDF targets do not have.
+pub const os = struct {
+    pub const heap = struct {
+        pub const page_allocator = VPortAllocator.page_allocator;
+    };
 };

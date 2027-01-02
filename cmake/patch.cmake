@@ -29,137 +29,15 @@ if(NOT DEFINED HAS_ESP_DSP)
     set(HAS_ESP_DSP 0)
 endif()
 
-# message(STATUS "Component detection:")
-# message(STATUS "  HAS_LED_STRIP: ${HAS_LED_STRIP}")
-# message(STATUS "  HAS_ESP_DSP: ${HAS_ESP_DSP}")
-
 # ============================================================================
 # Remove problematic definitions
 # ============================================================================
 
-# WiFi patches (only for WiFi-enabled targets)
-if(WIFI_SUPPORTED)
-    string(REGEX REPLACE "pub const wifi_sta_config_t[^;]*;" "" FILE_CONTENT "${FILE_CONTENT}")
-    string(REGEX REPLACE "pub const wifi_ap_config_t[^;]*;" "" FILE_CONTENT "${FILE_CONTENT}")
-    string(REGEX REPLACE "pub const wifi_config_t = opaque \\{[^}]*\\};" "" FILE_CONTENT "${FILE_CONTENT}")
-    string(REGEX REPLACE "pub const g_wifi_osi_funcs = @compileError\\(\"[^\"]*\"\\)[^;]*;" "" FILE_CONTENT "${FILE_CONTENT}")
-    # Ensure wifi_bss_max_idle_config_t exists (added in IDF v5.5+, missing on older versions)
-    string(FIND "${FILE_CONTENT}" "wifi_bss_max_idle_config_t" _BSS_MAX_IDLE_POS)
-    if(_BSS_MAX_IDLE_POS EQUAL -1)
-        string(APPEND FILE_CONTENT "\npub const wifi_bss_max_idle_config_t = extern struct { period: u16 = 0, protected_keep_alive: bool = false };")
-    endif()
-endif()
-
-# Remove portTICK_PERIOD_MS (will be replaced with custom version)
-string(REGEX REPLACE "pub const portTICK_PERIOD_MS[^;]*;" "" FILE_CONTENT "${FILE_CONTENT}")
-
-# Remove uart_config_t (will be replaced with custom version)
-string(REGEX REPLACE "pub const uart_config_t = opaque[^;]*;" "" FILE_CONTENT "${FILE_CONTENT}")
-
-# ============================================================================
-# Handle bitfield-related opaque types and unions
-# ============================================================================
-string(REGEX REPLACE "(//[^\n]*\n?)*const struct_unnamed_[0-9]+ = opaque {};( //[^\n]*\n?)*" "" FILE_CONTENT "${FILE_CONTENT}")
-string(REGEX REPLACE "(//[^\n]*\n?)*const union_unnamed_[0-9]+ = extern union \\{\n    unnamed_0: struct_unnamed_[0-9]+,\n    val: u32,\n\\};( //[^\n]*\n?)*" "" FILE_CONTENT "${FILE_CONTENT}")
-string(REGEX REPLACE "unnamed_0: struct_unnamed_[0-9]+,\n?" "" FILE_CONTENT "${FILE_CONTENT}")
-string(REGEX REPLACE "([a-zA-Z0-9_]+): ((\\[[0-9]+\\])?)(struct|union)_unnamed_[0-9]+" "\\1: \\2u32" FILE_CONTENT "${FILE_CONTENT}")
-string(REGEX REPLACE "zeroes\\((struct|union)_unnamed_[0-9]+\\)" "zeroes(u32)" FILE_CONTENT "${FILE_CONTENT}")
-string(REGEX REPLACE "zeroes\\((\\[[0-9]+\\])(struct|union)_unnamed_[0-9]+\\)" "zeroes(\\1u32)" FILE_CONTENT "${FILE_CONTENT}")
-
-# ============================================================================
-# Fix peripheral register structs (lp_*, gpio_dev_t, i2c_dev_t, etc.)
-# ============================================================================
-# 1. Aggressively remove ALL gpio_dev_t and lp_* declarations (including opaque and aliases)
-string(REGEX REPLACE "pub const (struct_)?gpio_dev_t = [^;]+;" "" FILE_CONTENT "${FILE_CONTENT}")
-string(REGEX REPLACE "pub const (struct_)?lp_[a-z0-9_]*_dev_t = [^;]+;" "" FILE_CONTENT "${FILE_CONTENT}")
-string(REGEX REPLACE "pub const (struct_)?i2c_dev_t = [^;]+;" "" FILE_CONTENT "${FILE_CONTENT}")
-# 2. Also remove any remaining aliases that point to struct_ versions
-string(REGEX REPLACE "pub const (lp_[a-z0-9_]+_dev_t|gpio_dev_t|i2c_dev_t) = struct_[^;]+;" "" FILE_CONTENT "${FILE_CONTENT}")
-# 3. Append clean definitions with correct sizes
-string(APPEND FILE_CONTENT "
-pub const lp_io_dev_t        = extern struct { reserved: [1024]u8 };
-pub const lp_clkrst_dev_t    = extern struct { reserved: [1024]u8 };
-pub const lp_i2c_dev_t       = extern struct { reserved: [0x184]u8 };
-pub const lp_timer_dev_t     = extern struct { reserved: [1024]u8 };
-pub const lp_uart_dev_t      = extern struct { reserved: [0xa0]u8 };
-pub const lp_wdt_dev_t       = extern struct { reserved: [1024]u8 };
-pub const lp_io_mux_dev_t    = extern struct { reserved: [512]u8 };
-pub const lp_iomux_dev_t     = extern struct { reserved: [84]u8 };
-pub const lp_aonclkrst_dev_t = extern struct { reserved: [1024]u8 };
-pub const i2c_dev_t          = extern struct { reserved: [388]u8 };
-")
-# 4. Add gpio_dev_t with target-specific size (this must come AFTER the general remove)
-if(IDF_TARGET MATCHES "^esp32(c61|c5|h4)$")
-    string(APPEND FILE_CONTENT "\npub const gpio_dev_t = extern struct { reserved: [3584]u8 };")
-elseif(IDF_TARGET STREQUAL "esp32p4")
-    string(APPEND FILE_CONTENT "\npub const gpio_dev_t    = extern struct { reserved: [2048]u8 };")
-elseif(IDF_TARGET MATCHES "^esp32(c2|c6|h2)$")
-    string(APPEND FILE_CONTENT "\npub const gpio_dev_t = extern struct { reserved: [1792]u8 };")
-else()
-    # Fallback (esp32 / esp32c3 / esp32s2 / esp32s3): gpio_dev_t removed above, still referenced by `extern var GPIO`
-    string(APPEND FILE_CONTENT "\npub const gpio_dev_t = extern struct { reserved: [4096]u8 };")
-endif()
-if(IDF_TARGET STREQUAL "esp32p4")
-    string(APPEND FILE_CONTENT "\npub const lp_gpio_dev_t = extern struct { reserved: [308]u8 };")
-else()
-    string(APPEND FILE_CONTENT "\npub const lp_gpio_dev_t = extern struct { reserved: [1024]u8 };")
-endif()
-
-# ESP32-P4 specific: Remove xPortCanYield function
-if(IDF_TARGET STREQUAL "esp32p4")
-    string(REGEX REPLACE "pub fn xPortCanYield\\([^)]*\\) callconv\\(\\.c\\) bool \\{([^{}]|\\{[^{}]*\\})*\\}" "" FILE_CONTENT "${FILE_CONTENT}")
-endif()
-
-# LED Strip component patches (if enabled)
-if(HAS_LED_STRIP EQUAL 1)
-    message(STATUS "  Applying LED Strip patches")
-    string(REGEX REPLACE "pub const struct_led_strip_rmt_extra_config_20[^;]*;" "" FILE_CONTENT "${FILE_CONTENT}")
-    string(REGEX REPLACE "pub const struct_format_layout_15[^;]*;" "" FILE_CONTENT "${FILE_CONTENT}")
-    string(REGEX REPLACE "pub const led_strip_rmt_config_t[^;]*;" "" FILE_CONTENT "${FILE_CONTENT}")
-    string(REGEX REPLACE "pub const led_color_component_format_t[^;]*;" "" FILE_CONTENT "${FILE_CONTENT}")
-    string(REGEX REPLACE "pub const led_strip_config_t = extern struct \\{[^}]*\\};" "" FILE_CONTENT "${FILE_CONTENT}")
-    string(REGEX REPLACE "pub const led_strip_config_t = opaque \\{[^}]*\\};" "" FILE_CONTENT "${FILE_CONTENT}")
-endif()
 
 # ============================================================================
 # Append custom patch files
 # ============================================================================
 set(PATCH_DIR "${CMAKE_CURRENT_LIST_DIR}/../patches")
-
-# Define patches to apply
-set(PATCH_FILES
-    "porttick_period_ms.zig"
-)
-
-# Add target-specific patches
-if(IDF_TARGET STREQUAL "esp32p4")
-    list(APPEND PATCH_FILES "xport_can_yield.zig")
-endif()
-
-# Add WiFi patches
-if(WIFI_SUPPORTED)
-    list(APPEND PATCH_FILES
-        "wifi/wifi_sta_config_t.zig"
-        "wifi/wifi_ap_config_t.zig"
-        "wifi/wifi_config_t.zig"
-    )
-endif()
-
-# Add LED Strip patches
-if(HAS_LED_STRIP EQUAL 1)
-    list(APPEND PATCH_FILES
-        "led_strip/led_strip_rmt_extra_config_20.zig"
-        "led_strip/led_strip_struct_format_layout_15.zig"
-        "led_strip/led_color_component_format_t.zig"
-        "led_strip/led_strip_rmt_config_t.zig"
-        "led_strip/led_strip_config_t.zig"
-    )
-endif()
-
-# Add UART patches
-list(APPEND PATCH_FILES
-        "uart/uart_config_t.zig"
-)
 
 # Apply each patch file
 foreach(PATCH_FILE IN LISTS PATCH_FILES)

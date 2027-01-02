@@ -4,8 +4,8 @@ Like [esp-rs](https://github.com/espressif/rust-esp32-example/blob/main/docs/rus
 
 **Current version:**
 
-- **Zig**: v0.17.0 ([bootstrap fork](https://github.com/kassane/zig-espressif-bootstrap))
-- **LLVM**: v22.1.4 ([espressif-fork](https://github.com/espressif/llvm-project))
+- **Zig**: v0.18.0-xtensa-dev ([bootstrap fork](https://github.com/kassane/zig-espressif-bootstrap))
+- **LLVM**: 23.1.2 ([espressif-fork](https://github.com/espressif/llvm-project))
 
 
 ### Commands
@@ -27,18 +27,24 @@ Like [esp-rs](https://github.com/espressif/rust-esp32-example/blob/main/docs/rus
 ### Targets available
 
 ```bash
-$> zig build-lib --show-builtin -target xtensa-freestanding-none -mcpu=(empty or any text)
+$> zig build-lib --show-builtin -target xtensa-esp32-none -mcpu=
 
 info: available CPUs for architecture 'xtensa':
- cnl
  esp32
  esp32s2
  esp32s3
  esp8266
- generic
+ xtensa
 
 error: unknown CPU: ''
 ```
+
+The Espressif fork adds Espressif OS tags (`xtensa-esp32-none`, `xtensa-esp32s2-none`,
+`xtensa-esp32s3-none`) so libc/header selection matches ESP-IDF, and the tag already
+pins the CPU model — no `-mcpu` needed. Pass an unknown `-mcpu` value only to list
+available CPUs. Plain `xtensa-freestanding-none` still works for probes that need no
+OS (e.g. binding generation, where the standalone `translate-c` CLI rejects Espressif
+OS tags).
 
 **Note:** Freestanding targets are not listed on `zig targets | jq .libc` (triple-targets)
 
@@ -53,7 +59,7 @@ Similar to [Targets available](#targets-available) command, add `-mcpu` or `-Dcp
 
 **e.g.:**
 ```bash
-$> zig build-lib --show-builtin -target xtensa-freestanding-none -mcpu=esp32+
+$> zig build-lib --show-builtin -target xtensa-esp32-none -mcpu=esp32+
 
 info: available CPU features for architecture 'xtensa':
  bool: Enable Xtensa Boolean extension
@@ -66,12 +72,11 @@ info: available CPU features for architecture 'xtensa':
  div32: Enable Xtensa Div32 option
  esp32s2ops: Support Xtensa esp32-s2 ISA extension
  esp32s3ops: Support Xtensa esp32-s3 ISA extension
+ esp_lowering: Enable ESP32-S3 Q register vector lowering
  exception: Enable Xtensa Exception option
  expstate: Enable Xtensa EXPSTATE option
  extendedl32r: Enable Xtensa Extended L32R option
- forced_atomics: Assume that lock-free native-width atomics are available
  fp: Enable Xtensa Single FP instructions
- hifi3: Enable Xtensa HIFI3 instructions
  highpriinterrupts: Enable Xtensa HighPriInterrupts option
  highpriinterrupts_level3: Enable Xtensa HighPriInterrupts Level3
  highpriinterrupts_level4: Enable Xtensa HighPriInterrupts Level4
@@ -108,14 +113,12 @@ error: unknown CPU feature: ''
 **Note:** If like syntax-highlighting use `| bat -p -l zig` pipeline command or save this output as `builtin.zig` and open on your code editor.
 
 ```bash
-$> zig build-lib --show-builtin -target xtensa-freestanding-none -mcpu=esp32s3
+$> zig build-lib --show-builtin -target xtensa-esp32s3-none
 ```
 ```zig
 const std = @import("std");
-/// Zig version. When writing code that supports multiple versions of Zig, prefer
-/// feature detection (i.e. with `@hasDecl` or `@hasField`) over version checks.
 pub const zig_version = std.SemanticVersion.parse(zig_version_string) catch unreachable;
-pub const zig_version_string = "0.17.0-xtensa";
+pub const zig_version_string = "0.18.0-xtensa-dev";
 pub const zig_backend = std.lang.CompilerBackend.stage2_llvm;
 
 pub const output_mode: std.lang.OutputMode = .Lib;
@@ -123,7 +126,9 @@ pub const link_mode: std.lang.LinkMode = .static;
 pub const unwind_tables: std.lang.UnwindTables = .async;
 pub const is_test = false;
 pub const single_threaded = false;
+/// Deprecated; to be removed in 0.18.0. Use `target.abi` instead.
 pub const abi: std.Target.Abi = .none;
+/// Deprecated; to be removed in 0.18.0. Use `target.cpu` instead.
 pub const cpu: std.Target.Cpu = .{
     .arch = .xtensa,
     .model = &std.Target.xtensa.cpu.esp32s3,
@@ -154,13 +159,15 @@ pub const cpu: std.Target.Cpu = .{
         .rvector,
         .s32c1i,
         .sext,
+        .text_section_literals,
         .threadptr,
         .timers3,
         .windowed,
     }),
 };
+/// Deprecated; to be removed in 0.18.0. Use `target.os` instead.
 pub const os: std.Target.Os = .{
-    .tag = .freestanding,
+    .tag = .esp32s3,
     .version_range = .{ .none = {} },
 };
 pub const target: std.Target = .{
@@ -170,7 +177,9 @@ pub const target: std.Target = .{
     .ofmt = object_format,
     .dynamic_linker = .none,
 };
+/// Deprecated; to be removed in 0.18.0. Use `target.ofmt` instead.
 pub const object_format: std.Target.ObjectFormat = .elf;
+/// Deprecated, to be removed after 0.18.0
 pub const mode = optimize;
 pub const optimize: std.lang.Optimize = .debug;
 pub const link_libc = false;
@@ -179,7 +188,7 @@ pub const have_error_return_tracing = true;
 pub const valgrind_support = false;
 pub const sanitize_thread = false;
 pub const fuzz = false;
-pub const position_independent_code = false;
+pub const position_independent_code = true;
 pub const position_independent_executable = false;
 pub const strip_debug_info = false;
 pub const code_model: std.lang.CodeModel = .default;

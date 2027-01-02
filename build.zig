@@ -17,10 +17,11 @@ pub fn build(b: *std.Build) !void {
             .target = target,
             .optimize = optimize,
             .link_libc = true,
+            .pic = false,
         }),
     });
-    obj.link_function_sections = true;
-    obj.link_data_sections = true;
+    obj.function_sections = true;
+    obj.data_sections = true;
     obj.root_module.addImport("esp_idf", idf_wrapped_modules(b));
 
     const sanitized_obj = sanitize_sections.addStep(b, obj);
@@ -116,8 +117,8 @@ pub fn idf_wrapped_modules(b: *std.Build) *std.Build.Module {
     const imports_dir = b.pathJoin(&.{ src_path, "imports" });
 
     // Build a name → *Module map so deps can be looked up by name.
-    var map = std.StringHashMap(*std.Build.Module).init(b.allocator);
-    defer map.deinit();
+    var map = std.StringHashMap(*std.Build.Module).initEnsureCapacity(b.allocator, module_specs.len) catch @panic("OOM");
+    defer map.deinit(b.allocator);
 
     inline for (module_specs) |spec| {
         // Collect this module's imports from the already-resolved map.
@@ -134,7 +135,7 @@ pub fn idf_wrapped_modules(b: *std.Build) *std.Build.Module {
             .root_source_file = b.path(b.pathJoin(&.{ imports_dir, spec.file })),
             .imports = imports.items,
         });
-        map.put(spec.name, mod) catch @panic("OOM");
+        map.put(b.allocator, spec.name, mod) catch @panic("OOM");
     }
 
     // Build the esp_idf umbrella module's import list.
@@ -153,15 +154,28 @@ pub fn idf_wrapped_modules(b: *std.Build) *std.Build.Module {
     });
 }
 
+/// Espressif-specific OS tags exist only in the Espressif Zig fork, and std's
+/// page-size table keys on them, so `*-freestanding` fails to compile std's
+/// allocator. Fall back to freestanding on upstream Zig — this must stay in
+/// sync with what cmake/zig-config.cmake passes to `-Dtarget`.
+fn esp_os_tag(comptime name: []const u8) std.Target.Os.Tag {
+    // Eco variants (esp32c61eco0, esp32p4eco4) share their base chip's tag.
+    const base = if (std.mem.indexOf(u8, name, "eco")) |i| name[0..i] else name;
+    return if (std.meta.fieldIndex(std.Target.Os.Tag, base) != null)
+        @field(std.Target.Os.Tag, base)
+    else
+        .freestanding;
+}
+
 pub const espressif_targets: []const std.Target.Query = riscv_targets ++ xtensa_targets;
 
 const riscv_targets: []const std.Target.Query = blk: {
     var result: []const std.Target.Query = &.{};
 
     // Named ESP32 RISC-V CPU models — available when built with the Espressif Zig fork.
-    //   MC   group (c2, c3):               m+c+zicsr+zifencei          abi=none
-    //   MAC  group (c5, c6, c61, h2, h21): m+a+c+zicsr+zifencei        abi=none
-    //   MACF group (h4, s31, p4, p4eco4):  m+a+c+f+zicsr+zifencei      abi=eabihf
+    //   MC   group (c2, c3):               m+c+zicsr+zifencei          abi=sf   (ELF 0x1)
+    //   MAC  group (c5, c6, c61, h2, h21): m+a+c+zicsr+zifencei        abi=sf   (ELF 0x1)
+    //   MACF group (h4, s31, p4, p4eco4):  m+a+c+f+zicsr+zifencei      abi=f32  (ELF 0x3)
     const plain_models = .{
         "esp32c2",  "esp32c3",
         "esp32c5",  "esp32c6",
@@ -173,13 +187,13 @@ const riscv_targets: []const std.Target.Query = blk: {
             result = result ++ &[_]std.Target.Query{.{
                 .cpu_arch = .riscv32,
                 .cpu_model = .{ .explicit = &@field(std.Target.riscv.cpu, name) },
-                .os_tag = .freestanding,
-                .abi = .none,
+                .os_tag = esp_os_tag(name),
+                .abi = .sf,
             }};
         }
     }
 
-    // MACF group: has FPU — use eabihf ABI.
+    // MACF group: has FPU — IDF compiles it with -mabi=ilp32f.
     const macf_models = .{
         "esp32h4",     "esp32p4",
         "esp32p4eco4", "esp32s31",
@@ -189,8 +203,8 @@ const riscv_targets: []const std.Target.Query = blk: {
             result = result ++ &[_]std.Target.Query{.{
                 .cpu_arch = .riscv32,
                 .cpu_model = .{ .explicit = &@field(std.Target.riscv.cpu, name) },
-                .os_tag = .freestanding,
-                .abi = .eabihf,
+                .os_tag = esp_os_tag(name),
+                .abi = .f32,
             }};
         }
     }
@@ -201,26 +215,26 @@ const riscv_targets: []const std.Target.Query = blk: {
             // MC: c2, c3
             .{
                 .cpu_arch = .riscv32,
-                .cpu_model = .{ .explicit = &std.Target.riscv.cpu.generic_rv32 },
+                .cpu_model = .{ .explicit = &std.Target.riscv.cpu.rv32imc },
                 .os_tag = .freestanding,
-                .abi = .none,
-                .cpu_features_add = std.Target.riscv.featureSet(&.{ .m, .c, .zifencei, .zicsr }),
+                .abi = .sf,
+                .cpu_features_add = std.Target.riscv.featureSet(&.{ .zifencei, .zicsr }),
             },
             // MAC: c5, c6, c61, h2, h21
             .{
                 .cpu_arch = .riscv32,
-                .cpu_model = .{ .explicit = &std.Target.riscv.cpu.generic_rv32 },
+                .cpu_model = .{ .explicit = &std.Target.riscv.cpu.rv32imac },
                 .os_tag = .freestanding,
-                .abi = .none,
-                .cpu_features_add = std.Target.riscv.featureSet(&.{ .m, .a, .c, .zifencei, .zicsr }),
+                .abi = .sf,
+                .cpu_features_add = std.Target.riscv.featureSet(&.{ .zifencei, .zicsr }),
             },
             // MACF: h4, s31, p4, p4eco4
             .{
                 .cpu_arch = .riscv32,
-                .cpu_model = .{ .explicit = &std.Target.riscv.cpu.generic_rv32 },
+                .cpu_model = .{ .explicit = &std.Target.riscv.cpu.rv32imafc },
                 .os_tag = .freestanding,
-                .abi = .eabihf,
-                .cpu_features_add = std.Target.riscv.featureSet(&.{ .m, .a, .c, .f, .zifencei, .zicsr }),
+                .abi = .f32,
+                .cpu_features_add = std.Target.riscv.featureSet(&.{ .zifencei, .zicsr }),
             },
         };
     }
@@ -235,7 +249,7 @@ const xtensa_targets: []const std.Target.Query = blk: {
             result = result ++ &[_]std.Target.Query{.{
                 .cpu_arch = .xtensa,
                 .cpu_model = .{ .explicit = &@field(std.Target.xtensa.cpu, name) },
-                .os_tag = .freestanding,
+                .os_tag = esp_os_tag(name),
                 .abi = .none,
             }};
         }
